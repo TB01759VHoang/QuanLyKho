@@ -178,6 +178,7 @@ public sealed record CountDetails(StockCheck Check, string Warehouse, IReadOnlyL
     CountReviewSummary? Review = null, CountShortageSummary? Shortage = null)
 {
     public CountMovement[] Changes {get;init;}=[];
+    public string ApprovalVersion { get; init; } = "";
 }
 public sealed record CountReviewLine(int Id, string Product, string Location, decimal FirstQuantity,
     string? FirstCounter, DateTime? FirstRecordedAt, decimal? RecountQuantity, string? RecountCounter, DateTime? RecountRecordedAt,

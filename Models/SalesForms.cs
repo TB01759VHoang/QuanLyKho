@@ -73,6 +73,7 @@ public sealed record ExportDetails(ExportReceipt Receipt, string Warehouse, IRea
     IReadOnlyList<Delivery> Deliveries, long? PostingId, Guid RequestId, IReadOnlyList<DeliveryEvent> Events)
 {
     public DeliveryItem[] Items {get;init;}=[];
+    public string PostingVersion { get; init; } = "";
 }
 public sealed record DeliveryItem(int DeliveryId,int DetailId,string Product,string Unit,decimal Quantity);
 public sealed class ReceivedLine

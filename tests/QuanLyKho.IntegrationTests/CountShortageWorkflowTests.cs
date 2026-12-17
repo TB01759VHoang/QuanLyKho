@@ -71,6 +71,11 @@ internal static class CountShortageWorkflowTests
             form??=new(); form["__RequestVerificationToken"]=Token(await client.GetStringAsync("/"));
             return await client.PostAsync(path,new FormUrlEncodedContent(form));
         }
+        async Task<HttpResponseMessage> ApproveCount(int id,string reason)
+        {
+            var fields=Inputs(await manager.GetStringAsync("/Counts/Details/"+id));
+            return await Post(manager,"/Counts/Approve/"+id,new(){{"reason",reason},{"approvalVersion",fields["approvalVersion"]}});
+        }
         async Task<decimal> Stock()=>await db.Stock.AsNoTracking().Where(s=>s.StockId==stockId).Select(s=>s.Quantity).SingleAsync();
         async Task<CountShortageCase> Case(int id)=>await db.CountShortageCases.AsNoTracking().SingleAsync(c=>c.CaseId==id);
         async Task<StockCheck> Count(int id)=>await db.StockChecks.AsNoTracking().SingleAsync(c=>c.StockCheckId==id);
@@ -130,7 +135,7 @@ internal static class CountShortageWorkflowTests
         using(var r=await wrong.GetAsync("/CountShortages?warehouseId=1")) Check(r.Headers.Location?.OriginalString.Contains("Denied")==true,"foreign-warehouse-filter-rejected");
         using(var r=await op.PostAsync("/CountShortages/Transition/"+first.Case,new FormUrlEncodedContent(new Dictionary<string,string>{{"step","claim"}})))
             Check(r.StatusCode==HttpStatusCode.BadRequest,"csrf-required");
-        using(var r=await Post(manager,"/Counts/Approve/"+first.Count,new(){{"reason","Thử bỏ qua hồ sơ"}}))
+        using(var r=await ApproveCount(first.Count,"Thử bỏ qua hồ sơ"))
             Check((await Count(first.Count)).Status=="COUNTING","cannot-approve-count-before-investigation");
         bool sqlBlocked=false;
         try { await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE dbo.StockChecks SET Status='APPROVED' WHERE StockCheckId={first.Count}"); }
@@ -156,7 +161,7 @@ internal static class CountShortageWorkflowTests
         using(var r=await Step(manager,first.Case,"return",note:"Cần bổ sung xác nhận người bàn giao.")) Check((await Case(first.Case)).Status=="INVESTIGATING","manager-can-return-with-reason");
         using(var r=await Save(op,first.Case)) Check((await Case(first.Case)).Status=="SUBMITTED","resubmit-after-return");
         using(var r=await Step(manager,first.Case,"approve")) Check((await Case(first.Case)).Status=="APPROVED"&&await Stock()==initial,"approval-does-not-change-stock");
-        using(var r=await Post(manager,"/Counts/Approve/"+first.Count,new(){{"reason","Chấp thuận điều chỉnh theo hồ sơ đã duyệt"}}))
+        using(var r=await ApproveCount(first.Count,"Chấp thuận điều chỉnh theo hồ sơ đã duyệt"))
             Check((await Count(first.Count)).Status=="APPROVED"&&await Stock()==initial,"count-approval-creates-unposted-adjustment");
         Guid request=Guid.NewGuid();
         await db.Database.ExecuteSqlRawAsync("""
@@ -191,7 +196,7 @@ internal static class CountShortageWorkflowTests
         using(var r=await Save(op,corrected.Case,resolution:"COUNT_CORRECTED")) Check((await Case(corrected.Case)).Status=="SUBMITTED","found-stock-can-submit-corrected-count");
         using(var r=await Step(manager,corrected.Case,"approve")) { }
         decimal beforeCorrected=await Stock();
-        using(var r=await Post(manager,"/Counts/Approve/"+corrected.Count,new(){{"reason","Đã tìm thấy hàng; số đếm đã khớp"}}))
+        using(var r=await ApproveCount(corrected.Count,"Đã tìm thấy hàng; số đếm đã khớp"))
             Check((await Case(corrected.Case)).Status=="CLOSED"&&(await Case(corrected.Case)).PostingId is null&&await Stock()==beforeCorrected,"corrected-count-closes-without-stock-movement");
         var record=await db.CountShortageLines.AsNoTracking().SingleAsync(l=>l.CaseId==corrected.Case&&l.StockCheckDetailId==db.StockCheckDetails.Where(d=>d.StockCheckId==corrected.Count&&d.ProductId==productId&&d.LocationId==locationId).Select(d=>d.StockCheckDetailId).Single());
         Check(record.ReportedQuantity==beforeCorrected-2&&record.ConfirmedQuantity==beforeCorrected,"original-report-and-confirmed-count-preserved");

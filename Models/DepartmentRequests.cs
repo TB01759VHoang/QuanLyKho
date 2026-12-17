@@ -90,7 +90,7 @@ public sealed record DepartmentIssueReceipt(long PostingId,int IssueId,DateTime 
 public sealed record DepartmentRequestDetails(DepartmentRequest Request,string Department,string Warehouse,string Creator,
     IReadOnlyList<DepartmentLineView> Lines,IReadOnlyList<DepartmentEventView> Events,IReadOnlyList<DepartmentIssueReceipt> Issues,
     bool CanSubmit,bool CanDepartmentApprove,bool CanWarehouseApprove,bool CanIssue,bool CanCancel,Guid IssueRequestId,
-    bool CanEdit,bool CanDepartmentCancel,string? RevisionNote,int? TargetProductId,bool CanClose,bool CanReceive,bool HasTracked)
+    bool CanEdit,bool CanDepartmentCancel,string? RevisionNote,int[] RevisionTargetProductIds,bool CanClose,bool CanReceive,bool HasTracked)
 {
     public bool Enhanced {get;init;}
     public bool CanCopy {get;init;}

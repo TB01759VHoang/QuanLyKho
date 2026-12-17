@@ -36,6 +36,8 @@ public sealed partial class ExportsController
     {
         input.EditId = id;
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (!await LockDraftAsync(id, "Transaction", ct))
+            return Conflict("Phiếu xuất đang được cập nhật. Hãy mở lại phiếu.");
         var receipt = await db.ExportReceipts.FromSqlInterpolated($"SELECT * FROM dbo.ExportReceipts WITH (UPDLOCK,HOLDLOCK) WHERE ExportId={id}").SingleOrDefaultAsync(ct);
         if (receipt is null) return NotFound();
         if (!Access.CanAccess(User, receipt.WarehouseId)) return Forbid();
@@ -74,6 +76,19 @@ public sealed partial class ExportsController
             return View("Create", input);
         }
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private static string DraftLockResource(int id) => $"QLK.ExportDraft/{id}";
+
+    private async Task<bool> LockDraftAsync(int id, string owner, CancellationToken ct)
+    {
+        var result = await db.Database.SqlQuery<int>($"""
+            DECLARE @result int;
+            EXEC @result=sys.sp_getapplock @Resource={DraftLockResource(id)},
+                @LockMode=N'Exclusive', @LockOwner={owner}, @LockTimeout=5000;
+            SELECT @result AS Value;
+            """).ToListAsync(ct);
+        return result.Single() >= 0;
     }
 
     [HttpPost, Authorize(Policy = Access.Export)]

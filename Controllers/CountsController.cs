@@ -200,7 +200,7 @@ public sealed partial class CountsController(WarehouseDbContext db, StockPosting
     }
 
     [HttpPost, Authorize(Policy = Access.ApproveCount)]
-    public async Task<IActionResult> Approve(int id, string? reason, CancellationToken ct)
+    public async Task<IActionResult> Approve(int id, string? reason, string? approvalVersion, CancellationToken ct)
     {
         if (!TryCounter(out int employeeId)) return Forbid();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -220,9 +220,12 @@ public sealed partial class CountsController(WarehouseDbContext db, StockPosting
             TempData["Error"] = "Tồn đã thay đổi từ lúc chụp. Hãy lập phiên kiểm kê mới.";
             return RedirectToAction(nameof(Details), new { id });
         }
+        var recounts = await ReadRecountsAsync(count, ct);
+        if (ApprovalVersion(count, lines, recounts) != approvalVersion)
+            return CountError(id, "Số đếm đã thay đổi hoặc chưa được đối chiếu. Hãy kiểm tra lại trước khi duyệt.");
         if (count.EnforceRecount)
         {
-            var (required, recounts, gaps) = await ReadRecountPolicyAsync(count, lines, ct);
+            var (required, gaps) = await ReadRecountPolicyAsync(count, lines, recounts, ct);
             if (required.Any(lineId => !recounts.ContainsKey(lineId)))
                 return CountError(id, "Cần hoàn tất lần đếm thứ hai cho các dòng chênh lệch.");
             if (required.Count > 0 && (employeeId == count.CreatedBy || lines.Any(line => line.CountedByEmployeeId == employeeId)
@@ -334,13 +337,17 @@ public sealed partial class CountsController(WarehouseDbContext db, StockPosting
     private async Task<CountDetails> ReadAsync(StockCheck count, Guid requestId, CancellationToken ct)
     {
         string warehouse = await db.Warehouses.Where(row => row.WarehouseId == count.WarehouseId).Select(row => row.WarehouseName).SingleAsync(ct);
-        var lines = await (from line in db.StockCheckDetails
+        var rows = await (from line in db.StockCheckDetails.AsNoTracking()
                            join product in db.Products on line.ProductId equals product.ProductId
                            join location in db.WarehouseLocations on line.LocationId equals location.LocationId
                            where line.StockCheckId == count.StockCheckId
                            orderby line.StockCheckDetailId
-                           select new CountedLine(line.StockCheckDetailId, product.ProductCode + " · " + product.ProductName,
-                               location.LocationCode, line.SystemQuantity, line.ActualQuantity)).ToListAsync(ct);
+                           select new { Line = line, Product = product.ProductCode + " · " + product.ProductName,
+                               Location = location.LocationCode }).ToListAsync(ct);
+        var readings = rows.Select(row => row.Line).ToArray();
+        var lines = rows.Select(row => new CountedLine(row.Line.StockCheckDetailId, row.Product, row.Location,
+            row.Line.SystemQuantity, row.Line.ActualQuantity)).ToArray();
+        var recounts = await ReadRecountsAsync(count, ct);
         var adjustment = await db.StockAdjustments.AsNoTracking().Where(row => row.StockCheckId == count.StockCheckId && row.Status != "REJECTED").SingleOrDefaultAsync(ct);
         long? postingId = adjustment is null ? null : await db.StockPostings.Where(row => row.AdjustmentId == adjustment.AdjustmentId).Select(row => (long?)row.PostingId).SingleOrDefaultAsync(ct);
         var changes=count.Status=="COUNTING"?await db.Database.SqlQuery<CountMovement>($"""
@@ -356,9 +363,20 @@ public sealed partial class CountsController(WarehouseDbContext db, StockPosting
               AND NOT EXISTS(SELECT 1 FROM dbo.StockCheckDetails d WHERE d.StockCheckId={count.StockCheckId}
                              AND d.LocationId=s.LocationId AND d.ProductId=s.ProductId)
             """).ToArrayAsync(ct):[];
-        return new CountDetails(count, warehouse, lines, adjustment, postingId, requestId, await ReadReviewSummaryAsync(count, lines, ct),
-            shortage is null ? null : await shortage.SummaryAsync(count,ct)){Changes=changes};
+        return new CountDetails(count, warehouse, lines, adjustment, postingId, requestId,
+            await ReadReviewSummaryAsync(count, readings, lines, recounts, ct),
+            shortage is null ? null : await shortage.SummaryAsync(count,ct))
+            { Changes = changes, ApprovalVersion = ApprovalVersion(count, readings, recounts) };
     }
+
+    private static string ApprovalVersion(StockCheck count, IReadOnlyList<StockCheckDetail> lines,
+        IReadOnlyDictionary<int, StockCheckRecount> recounts) =>
+        DraftVersion.For(count.StockCheckId, count.Status, count.EnforceRecount,
+            lines.OrderBy(line => line.StockCheckDetailId).Select(line => new
+            {
+                line.StockCheckDetailId, line.SystemQuantity, line.ActualQuantity, line.CountedByEmployeeId, line.CountedAt,
+                Recount = recounts.GetValueOrDefault(line.StockCheckDetailId)
+            }).ToArray());
 }
 
 

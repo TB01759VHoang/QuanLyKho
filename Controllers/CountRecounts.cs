@@ -35,7 +35,8 @@ public sealed partial class CountsController
             return CountError(id, "Tồn đã thay đổi từ lúc chụp. Hãy lập phiên kiểm kê mới.");
         if (line.CountedByEmployeeId == employeeId) return Forbid();
 
-        var (required, recounts, _) = await ReadRecountPolicyAsync(count, lines, ct);
+        var recounts = await ReadRecountsAsync(count, ct);
+        var (required, _) = await ReadRecountPolicyAsync(count, lines, recounts, ct);
         if (!required.Contains(lineId) || recounts.ContainsKey(lineId)) return Conflict();
         db.Set<StockCheckRecount>().Add(new StockCheckRecount
         {
@@ -111,10 +112,14 @@ public sealed partial class CountsController
         where line.StockCheckId == id
         select recount;
 
-    private async Task<(HashSet<int> Required, Dictionary<int, StockCheckRecount> Recounts, List<CountStockGap> Gaps)>
-        ReadRecountPolicyAsync(StockCheck count, IReadOnlyList<StockCheckDetail> lines, CancellationToken ct)
+    private Task<Dictionary<int, StockCheckRecount>> ReadRecountsAsync(StockCheck count, CancellationToken ct) =>
+        count.EnforceRecount
+            ? RecountsFor(count.StockCheckId).ToDictionaryAsync(row => row.StockCheckDetailId, ct)
+            : Task.FromResult(new Dictionary<int, StockCheckRecount>());
+
+    private async Task<(HashSet<int> Required, List<CountStockGap> Gaps)> ReadRecountPolicyAsync(
+        StockCheck count, IReadOnlyList<StockCheckDetail> lines, IReadOnlyDictionary<int, StockCheckRecount> recounts, CancellationToken ct)
     {
-        var recounts = await RecountsFor(count.StockCheckId).ToDictionaryAsync(row => row.StockCheckDetailId, ct);
         var gaps = await db.Database.SqlQuery<CountStockGap>($"""
             SELECT g.ProductId, p.ProductCode, g.AfterFirstCount, g.AfterRecount
             FROM dbo.WarehouseCountShortages g JOIN dbo.Products p ON p.ProductId=g.ProductId
@@ -123,15 +128,14 @@ public sealed partial class CountsController
 
         var affectedProducts = gaps.Where(gap => gap.AfterFirstCount < 0).Select(gap => gap.ProductId).ToHashSet();
         var required = CountRecountRules.Required(lines,recounts.Keys,affectedProducts);
-        return (required, recounts, gaps);
+        return (required, gaps);
     }
 
-    private async Task<CountReviewSummary?> ReadReviewSummaryAsync(StockCheck count, IReadOnlyList<CountedLine> display, CancellationToken ct)
+    private async Task<CountReviewSummary?> ReadReviewSummaryAsync(StockCheck count, IReadOnlyList<StockCheckDetail> lines,
+        IReadOnlyList<CountedLine> display, IReadOnlyDictionary<int, StockCheckRecount> recounts, CancellationToken ct)
     {
         if (!count.EnforceRecount) return null;
-        var lines = await db.StockCheckDetails.AsNoTracking().Where(row => row.StockCheckId == count.StockCheckId)
-            .OrderBy(row => row.StockCheckDetailId).ToListAsync(ct);
-        var (required, recounts, gaps) = await ReadRecountPolicyAsync(count, lines, ct);
+        var (required, gaps) = await ReadRecountPolicyAsync(count, lines, recounts, ct);
         int[] actorIds = lines.Select(line => line.CountedByEmployeeId ?? 0)
             .Concat(recounts.Values.Select(row => row.EmployeeId)).Append(count.ApprovedByEmployeeId ?? 0).Distinct().ToArray();
         var actors = await db.Employees.Where(row => actorIds.Contains(row.EmployeeId))

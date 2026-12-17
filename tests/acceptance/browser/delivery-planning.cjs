@@ -32,7 +32,7 @@ async function login(name){
  const exp='/Exports/Details/2', create='/Deliveries/Create?exportId=2';
  await go(exp);
  const pending=p.locator('form[action*="/Exports/Post"] input[name=requestId]');
- if(await pending.count())await post('/Exports/Post/2',{requestId:await pending.inputValue()});
+ if(await pending.count())await post('/Exports/Post/2',{requestId:await pending.inputValue(),version:await p.locator('form[action*="/Exports/Post"] input[name=version]').inputValue()});
  await go(create);
  const shot=async width=>{
   await p.setViewportSize({width,height:950});

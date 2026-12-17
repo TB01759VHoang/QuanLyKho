@@ -32,7 +32,7 @@ async function login(name){
   };
   await go('/Exports/Details/2');
   const pending=p.locator('form[action*="/Exports/Post"] input[name=requestId]');
-  if(await pending.count())await post('/Exports/Post/2',{requestId:await pending.inputValue()});
+  if(await pending.count())await post('/Exports/Post/2',{requestId:await pending.inputValue(),version:await p.locator('form[action*="/Exports/Post"] input[name=version]').inputValue()});
   await go('/Exports/Details/2');
   await go('/Deliveries/Create?exportId=2');
   const fields=await p.locator('.trip-form').evaluate(f=>Object.fromEntries(new FormData(f)));

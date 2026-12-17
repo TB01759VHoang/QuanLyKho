@@ -365,10 +365,10 @@ public sealed partial class DepartmentRequestService(WarehouseDbContext db)
             JOIN dbo.Users u ON u.UserId=d.ActorUserId WHERE d.DepartmentRequestId={id} ORDER BY p.PostingId
             """).ToArrayAsync(ct);
         var revision = r.Status=="DRAFT"?events.LastOrDefault(e=>e.Action=="REVISION")?.Note:null;
-        int? target=extended&&revision is not null?await db.Database.SqlQuery<int?>($"""
+        int[] targets=extended&&revision is not null?await db.Database.SqlQuery<int>($"""
             SELECT ProductId AS Value FROM dbo.DepartmentRevisionLines WHERE Targeted=1 AND EventId=(
               SELECT MAX(EventId) FROM dbo.DepartmentRequestEvents WHERE RequestId={id} AND Action='REVISION')
-            """).SingleOrDefaultAsync(ct):null;
+            """).ToArrayAsync(ct):[];
         if(issues.Length>0)
         {
             var allocations=await db.Database.SqlQuery<DepartmentAllocation>($"""
@@ -403,7 +403,7 @@ public sealed partial class DepartmentRequestService(WarehouseDbContext db)
             r.Status=="SUBMITTED"&&isHead,
             r.Status=="DEPARTMENT_APPROVED"&&actor.UserId!=owner&&actor.UserId!=r.CreatedByUserId&&actor.UserId!=r.DepartmentApprovedByUserId&&Access.Can(user,Access.DepartmentWarehouseApprove)&&(Access.CanAccess(user,r.WarehouseId)||(await ShiftsAsync(user,actor,ct)).Contains(r.WarehouseId)),
             canIssue,departmentCancel||(r.Status is "DRAFT" or "SUBMITTED"&&owner==actor.UserId&&actor.DepartmentId==r.DepartmentId),issueRequestId,
-            CanEdit(user,actor,r,owner),departmentCancel,revision,target,extended&&isHead&&r.Status=="PARTIALLY_ISSUED",
+            CanEdit(user,actor,r,owner),departmentCancel,revision,targets,extended&&isHead&&r.Status=="PARTIALLY_ISSUED",
             extended&&actor.UserId==owner&&actor.DepartmentId==r.DepartmentId,hasTracked)
         {
             Preferences=await PreferencesAsync(id,ct),

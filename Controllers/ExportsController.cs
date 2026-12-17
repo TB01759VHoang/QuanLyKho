@@ -96,17 +96,44 @@ public sealed partial class ExportsController(WarehouseDbContext db, StockPostin
     }
 
     [HttpPost, Authorize(Policy = Access.PostExport)]
-    public async Task<IActionResult> Post(int id, Guid requestId, CancellationToken ct)
+    public async Task<IActionResult> Post(int id, Guid requestId, string? version, CancellationToken ct)
     {
         var receipt = await db.ExportReceipts.AsNoTracking().SingleOrDefaultAsync(row => row.ExportId == id, ct);
         if (receipt is null) return NotFound();
         if (!Access.CanAccess(User, receipt.WarehouseId) || !TryEmployee(out int employeeId)) return Forbid();
         if (requestId == Guid.Empty) return BadRequest();
-        try { await posting.PostAsync("EXPORT", id, employeeId, requestId, ct); }
+        // The posting procedure opens its own transaction. Keep the draft lock on this
+        // connection from the version check until posting finishes.
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            if (!await LockDraftAsync(id, "Session", ct))
+                return Conflict("Phiếu xuất đang được cập nhật. Hãy mở lại phiếu.");
+            receipt = await db.ExportReceipts.AsNoTracking().SingleAsync(row => row.ExportId == id, ct);
+            if (receipt.Status == "APPROVED" &&
+                PostingVersion(receipt, await GetLinesAsync(db, id, ct)) != version)
+            {
+                TempData["Error"] = "Phiếu xuất đã thay đổi hoặc chưa được đối chiếu. Hãy kiểm tra lại trước khi chốt.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            await posting.PostAsync("EXPORT", id, employeeId, requestId, ct);
+        }
         catch (SqlException error) when (StockPostingService.IsUserConflict(error.Number))
         {
             ModelState.AddModelError("", StockPostingService.MessageFor(error));
             return View(nameof(Details), await ReadAsync(receipt, requestId, ct));
+        }
+        finally
+        {
+            try
+            {
+                if (db.Database.GetDbConnection().State == System.Data.ConnectionState.Open)
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        IF APPLOCK_MODE(N'public', {DraftLockResource(id)}, N'Session') = N'Exclusive'
+                            EXEC sys.sp_releaseapplock @Resource={DraftLockResource(id)}, @LockOwner=N'Session';
+                        """, CancellationToken.None);
+            }
+            finally { await db.Database.CloseConnectionAsync(); }
         }
         TempData["Success"] = "Phiếu xuất đã được ghi sổ.";
         return RedirectToAction(nameof(Details), new { id });
@@ -192,8 +219,13 @@ public sealed partial class ExportsController(WarehouseDbContext db, StockPostin
                 WHERE d.ExportId={receipt.ExportId} AND a.EndedAt IS NULL AND a.ExpiresAt>SYSUTCDATETIME()
                 """).ToArrayAsync(ct);
         }
-        return new ExportDetails(receipt, warehouse, lines, deliveries, postingId, requestId, events){Items=pieces};
+        return new ExportDetails(receipt, warehouse, lines, deliveries, postingId, requestId, events)
+            { Items = pieces, PostingVersion = PostingVersion(receipt, lines) };
     }
+
+    private static string PostingVersion(ExportReceipt receipt, IReadOnlyList<ExportLineSummary> lines) =>
+        DraftVersion.For(receipt.ExportId, receipt.ExportCode, receipt.Status,
+            lines.Select(line => new { line.Id, line.Product, line.Location, line.Quantity, line.Unit }).ToArray());
 
     private List<ExportLineInput> ValidateLines(CreateExportForm form)
     {

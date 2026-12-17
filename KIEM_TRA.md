@@ -1,5 +1,7 @@
 # Kiểm tra luồng nghiệp vụ QuanLyKho
 
+**Cập nhật sau khi sửa.** YC-01, XK-01 và KK-01 đã qua kiểm thử lại trên database QA riêng. Yêu cầu trả sửa hiển thị được nhiều dòng. Phiếu xuất và kết quả kiểm kê thay đổi thì màn hình cũ phải mở lại để xác nhận. Các mô tả bên dưới ghi nhận trạng thái trước khi sửa. [Ca kiểm thử trình duyệt](tests/acceptance/browser/warehouse-review-regressions.cjs)
+
 **Phạm vi.** Nhập kho, yêu cầu cấp nội bộ, duyệt, cấp/xuất bán, tồn và kiểm kê. Mốc nguồn là commit `e55aed1` và thay đổi trong workspace hiện tại. Đây là rà soát tĩnh. Các tình huống dưới đây là ca kiểm thử dự kiến trên QA có dữ liệu giả, chưa được chạy. A và B chỉ là ký hiệu hai người thử. [Quy tắc dự án](AGENTS.md) · [Thuật ngữ](GLOSSARY.md) · [Tạo bản sao QA](tests/acceptance/New-UpgradeQa.ps1)
 
 **Kết quả.** 15 phát hiện gồm **3 cao, 11 trung bình, 1 thấp**. Mức **cao** dùng cho lỗi làm tắc bước bắt buộc hoặc có thể dẫn đến ghi sổ dựa trên nội dung người duyệt chưa xem. Mức **trung bình** dùng cho dữ liệu chờ sai, mất dữ liệu nhập, thiếu nhất quán quyền/trạng thái hoặc thao tác cần làm lại. Mức **thấp** dùng cho cảnh báo sai mà đường xử lý chính còn dùng được.

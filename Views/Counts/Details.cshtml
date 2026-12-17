@@ -81,7 +81,7 @@ var row=Model.Lines[i];
 @if(Model.Check.Status=="COUNTING" && Model.Changes.Length==0 && Access.Can(User,Access.ApproveCount)){
 <section class="panel"><h2 class="h4">Duyệt kết quả kiểm kê</h2>
 <p>Duyệt sẽ kiểm tra số dư lúc chụp, tạo điều chỉnh cho các dòng chênh lệch hoặc đóng phiên đã khớp.</p>
-<form asp-action="Approve" asp-route-id="@Model.Check.StockCheckId" method="post"><label for="reason" class="form-label">Lý do duyệt</label><input name="reason" id="reason" maxlength="250" required class="form-control mb-3"><button class="btn btn-primary" type="submit">Duyệt kiểm kê</button></form></section>
+<form asp-action="Approve" asp-route-id="@Model.Check.StockCheckId" method="post"><input type="hidden" name="approvalVersion" value="@Model.ApprovalVersion"><label for="reason" class="form-label">Lý do duyệt</label><input name="reason" id="reason" maxlength="250" required class="form-control mb-3"><button class="btn btn-primary" type="submit">Duyệt kiểm kê</button></form></section>
 }
 @if(Model.Adjustment is not null){
 <section class="panel mt-3"><h2 class="h4">Điều chỉnh @Model.Adjustment.AdjustmentCode</h2><p><status-badge value="@Model.Adjustment.Status" /> · @Model.Adjustment.Reason</p>

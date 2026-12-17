@@ -580,7 +580,8 @@ internal static partial class RoleAcceptance
         Check(replacement.StatusCode==HttpStatusCode.Redirect&&(await Replace()).StatusCode==HttpStatusCode.Conflict,"GH03 cap replacement");
         int newExport=int.Parse(replacement.Headers.Location!.OriginalString.Split('/').Last());
         var stockBeforeReplacement=await InBin(2,1);
-        await Post(admin,"/Exports/Post/"+newExport,new(){{"requestId",Guid.NewGuid().ToString()}},page);
+        var readyExport=await admin.GetStringAsync("/Exports/Details/"+newExport);
+        await Post(admin,"/Exports/Post/"+newExport,new(){{"requestId",Field(readyExport,"requestId")},{"version",Field(readyExport,"version")}},readyExport);
         Check(await InBin(2,1)==stockBeforeReplacement-2,"GH03 independent posted replacement");
         var tripCode="QA-GH-EXCHANGE";
         var exportLine=await db.ExportDetails.SingleAsync(l=>l.ExportId==newExport);
@@ -1038,7 +1039,9 @@ internal static partial class RoleAcceptance
         var measured=await db.StockCheckDetails.OrderBy(d=>d.StockCheckDetailId).FirstAsync(d=>d.StockCheckId==fullCount.StockCheckId,ct);
         measured.ActualQuantity=measured.SystemQuantity+1;
         await db.SaveChangesAsync(ct);
-        await Post(manager,"/Counts/Approve/"+fullCount.StockCheckId,new(){{"reason","Đã đối chiếu toàn kho"}},await manager.GetStringAsync(fullCountUrl));
+        var reviewedCountPage=await manager.GetStringAsync(fullCountUrl);
+        await Post(manager,"/Counts/Approve/"+fullCount.StockCheckId,
+            new(){{"reason","Đã đối chiếu toàn kho"},{"approvalVersion",Field(reviewedCountPage,"approvalVersion")}},reviewedCountPage);
         int adjustmentToPost=await db.StockAdjustments.Where(a=>a.StockCheckId==fullCount.StockCheckId).Select(a=>a.AdjustmentId).SingleAsync(ct);
         await AddStockCell();
         bool postingRejected=false;

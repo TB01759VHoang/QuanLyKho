@@ -47,7 +47,7 @@
 <div class="stock-document-posting stock-document-posting-inline">
 <h2 class="stock-document-section-title">Ghi sổ phiếu xuất</h2>
 <p>Chốt phiếu trừ tồn tại ô nguồn và khóa chỉnh sửa phiếu.</p>
-<form asp-action="Post" asp-route-id="@Model.Receipt.ExportId" method="post"><input type="hidden" name="requestId" value="@Model.RequestId"><button class="btn btn-primary" type="submit">Xác nhận chốt xuất</button></form>
+<form asp-action="Post" asp-route-id="@Model.Receipt.ExportId" method="post"><input type="hidden" name="requestId" value="@Model.RequestId"><input type="hidden" name="version" value="@Model.PostingVersion"><button class="btn btn-primary" type="submit">Xác nhận chốt xuất</button></form>
 </div>
 }
 @if(Model.Receipt.Status=="COMPLETED" && Access.Can(User,Access.Deliver) && Model.Lines.Any(line=>line.Remaining>0)){
