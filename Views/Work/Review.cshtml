@@ -1,0 +1,23 @@
+@model ReviewTask[]
+@{ViewData["Title"]="Duyệt nhiều phiếu nội bộ";}
+<a asp-action="Index">Công việc của tôi</a>
+<h1 class="mt-3">Duyệt nhiều phiếu nội bộ</h1>
+<p>Xem trước các dòng hàng. Mỗi phiếu chỉ qua một vòng duyệt. Kho kiểm tra lại khi soạn, chưa giữ hoặc trừ tồn ở bước này.</p>
+@if(Model.Length==0){<p class="panel">Bạn chưa có phiếu được giao duyệt.</p>}else{
+<form asp-action="Approve" method="post" class="panel">
+<h2 class="h5">@Model.Count(x=>x.Eligible) phiếu có thể chọn · @Model.Count(x=>!x.Eligible) phiếu cần xem riêng</h2>
+@foreach(var r in Model){
+    <div class="work-ticket">
+    <a asp-controller="DepartmentRequests" asp-action="Details" asp-route-id="@r.RequestId">@r.RequestCode · @r.DepartmentName · @r.WarehouseName</a>
+    <p>@r.Purpose</p><p><strong>@r.Items</strong></p>
+    @if(r.Eligible){
+        <label class="form-check"><input type="checkbox" class="form-check-input" name="selected" value="@r.RequestId:@r.Status:@Convert.ToBase64String(r.Version)">@(r.Status=="SUBMITTED"?"Duyệt cấp phòng":"Duyệt cấp kho") · @r.RequestCode</label>
+    }else{<p class="form-text">Mở phiếu để kiểm tra lần trả sửa, khả năng cấp hoặc tình trạng mặt hàng.</p>}
+    </div>
+}
+@if(Model.Any(x=>x.Eligible)){
+    <p>Chọn tối đa 30 phiếu. Nếu nhiều phiếu cần cùng một mặt hàng, số cấp được xác định theo thứ tự phân bổ khi soạn.</p>
+    <label class="form-check"><input class="form-check-input" type="checkbox" name="confirmed" value="true" required>Đã đối chiếu nhu cầu và số lượng trên từng phiếu đã chọn</label>
+    <button class="btn btn-primary mt-2">Duyệt các phiếu đã chọn</button>
+}
+</form>}

@@ -1,0 +1,16 @@
+@using QuanLyKho.Data
+@model CountDetails
+@if(Model.Shortage is { } shortage && (shortage.CaseId.HasValue||shortage.ShortageLines>0)){
+<section class="panel mb-3" aria-labelledby="count-shortage-heading">
+    <h2 id="count-shortage-heading" class="h4">Xử lý thiếu kiểm kê</h2>
+    @if(shortage.Status=="CLOSED"){<p>Đã hoàn tất xử lý. Số chênh lệch và quyết định được giữ trong lịch sử hồ sơ.</p>}
+    else if(shortage.Status=="CANCELLED"){<p>Hồ sơ và phiên đã hủy có lý do. Lập phiên kiểm kê mới để tiếp tục đối chiếu; tồn chưa bị điều chỉnh bởi phiên này.</p>}
+    else{<p>Có <strong>@shortage.ShortageLines</strong> dòng đang thiếu. Cần xác minh nguyên nhân, đề xuất phương án và được quản lý duyệt trước khi chốt.</p>}
+    @if(shortage.CaseId is int caseId){
+        <p><strong>@shortage.Code</strong> · @CountShortageLabels.Status(shortage.Status!)</p>
+        <a asp-controller="CountShortages" asp-action="Details" asp-route-id="@caseId" class="btn btn-primary">Mở hồ sơ xử lý thiếu</a>
+        @if(!shortage.CanEdit && Model.Check.Status=="COUNTING"){<p class="form-text mt-3 mb-0">Số đếm đã khóa theo phương án. Cần rút đề xuất hoặc quản lý trả về xác minh trước khi sửa.</p>}
+    }else if(Model.Check.Status=="COUNTING"&&Access.Can(User,Access.Count)){
+        <form asp-controller="CountShortages" asp-action="Open" asp-route-countId="@Model.Check.StockCheckId" method="post"><button class="btn btn-primary" type="submit">Mở hồ sơ xử lý thiếu</button></form>
+    }
+</section>}

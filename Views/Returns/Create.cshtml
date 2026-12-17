@@ -1,0 +1,23 @@
+@model ReturnForm
+@{ViewData["Title"]=Model.Kind=="customer"?"Nhận hàng khách trả":"Xuất trả nhà cung cấp";}
+<h1>@ViewData["Title"]</h1><p>Chứng từ nguồn @Model.SourceCode. Để số lượng 0 và chưa chọn ô cho dòng không trả.</p>
+<form asp-action="@(Model.EditId==0 ? "Create" : "Edit")" asp-route-id="@(Model.EditId==0 ? (int?)null : Model.EditId)" asp-route-kind="@Model.Kind" asp-route-sourceId="@Model.SourceId" method="post" class="panel">
+<input asp-for="Version" type="hidden"><input asp-for="Trip" type="hidden">
+@if(Model.Trip.HasValue){<p>Đối chiếu lượng ký nhận trên chuyến #@Model.Trip. Giới hạn đã trừ các lần trả.</p>}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="row g-3 mb-4"><div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code></div><div class="col-md-8"><label asp-for="Reason" class="form-label"></label><input asp-for="Reason" class="form-control" maxlength="250"></div></div>
+<div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Gốc / đã trả / còn trả</th><th>Số trả</th><th>Ô @(Model.Kind=="customer"?"nhận":"xuất trả")</th>@if(Model.Kind=="customer"){<th>Tình trạng</th>}</tr></thead><tbody>
+@for(int i=0;i<Model.SourceLines.Count;i++){
+var line=Model.SourceLines[i];
+<tr><td>@line.Product<input asp-for="Lines[i].SourceLineId" type="hidden"></td><td>@line.OriginalQuantity / @line.Returned / @(line.OriginalQuantity-line.Returned)</td>
+<td><input asp-for="Lines[i].Quantity" class="form-control" type="number" min="0" step="1" aria-label="Số trả dòng @(i+1)"><span asp-validation-for="Lines[i].Quantity" class="text-danger"></span></td>
+<td><select asp-for="Lines[i].LocationId" class="form-select" aria-label="Ô trả dòng @(i+1)"><option value="0">Chưa chọn ô</option>@foreach(var location in Model.Locations.Where(row=>line.RequiredLocationId is null || row.Id==line.RequiredLocationId)){<option value="@location.Id">@location.Code @(location.IsQuarantine?"· cách ly":"")</option>}</select><span asp-validation-for="Lines[i].LocationId" class="text-danger"></span></td>
+@if(Model.Kind=="customer"){<td><select asp-for="Lines[i].Condition" class="form-select" aria-label="Tình trạng dòng @(i+1)"><option value="GOOD">Tốt</option><option value="DAMAGED">Hỏng</option></select><span asp-validation-for="Lines[i].Condition" class="text-danger"></span></td>}
+</tr>
+}
+</tbody></table></div><button class="btn btn-primary" type="submit"><ui-icon name="save" />Lưu phiếu trả</button>
+</form>
+
+
+
+

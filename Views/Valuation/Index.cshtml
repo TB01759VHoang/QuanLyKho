@@ -1,0 +1,35 @@
+@model QuanLyKho.Controllers.ValueSheet
+@{ViewData["Title"]="Giá trị tồn tham khảo";var rule=Model.Policy;}
+<h1>Giá trị tồn tham khảo · @Model.Warehouse</h1>
+<p><a asp-controller="Books" asp-action="Index" asp-route-warehouseId="@Model.WarehouseId">Về sổ đối soát</a></p>
+<section class="panel my-3">
+<h2 class="h5">Bình quân gia quyền theo phiếu nhập</h2>
+<p>Tính riêng từng mã tại kho từ toàn bộ lần nhập mua đã ghi sổ, gồm cả phần cách ly. Chia tổng tiền mua theo đơn vị đặt cho lượng đã quy về đơn vị cơ sở. Chưa phân bổ chi phí phát sinh, hoàn trả, tồn đầu kỳ hoặc giá của điều chuyển đến.</p>
+<p>Áp dụng đơn giá tham khảo này cho số dư hiện tại. Hàng đang chuyển tính một lần tại kho nguồn. Số tiền làm tròn đến đồng theo dòng. Đây là ước tính quản trị, không dùng để ghi sổ kế toán.</p>
+@if(rule!=null){<p>Đề nghị #@rule.ReviewId · @rule.Author · @rule.Basis</p>
+@if(rule.Signer!=null){<p>@rule.Signer · @(rule.Accepted==true?"Đã xác nhận":"Từ chối") · @rule.Evidence</p>}}
+@if(rule?.Accepted!=true){<p class="alert alert-warning">Báo cáo đang đóng. Kế toán có quyền xem giá cần kiểm tra bảng mẫu và xác nhận phạm vi chi phí.</p>}
+@if(User.IsInRole(Access.Admin)){
+<form method="post" asp-action="Propose" asp-route-warehouseId="@Model.WarehouseId" class="d-flex flex-wrap gap-2 align-items-end">
+<input type="hidden" name="replace" value="@rule?.ReviewId">
+<label>Căn cứ đề nghị<input name="basis" maxlength="300" class="form-control" required></label>
+<button class="btn btn-outline-primary">@(rule==null?"Gửi kế toán xác nhận":"Đóng báo cáo và trình lại")</button></form>}
+@if(Model.CanSign&&rule is {Accepted:null}){
+<form method="post" asp-action="Review" asp-route-warehouseId="@Model.WarehouseId" asp-route-id="@rule.ReviewId" class="my-3">
+<p>Đối chiếu mẫu gồm 10 hộp giá 10.000 đồng mỗi hộp và 30 hộp giá 12.000 đồng mỗi hộp.</p>
+<label>Đơn giá bình quân trên bảng mẫu<input type="number" name="sample" class="form-control" min="1" step="1"></label>
+<label>Căn cứ kiểm tra<input name="evidence" class="form-control" required maxlength="300"></label>
+<button class="btn btn-primary" name="decision" value="yes">Xác nhận và mở báo cáo</button>
+<button class="btn btn-outline-danger" name="decision" value="no">Từ chối</button></form>}
+</section>
+@if(rule?.Accepted==true){
+@foreach(var bucket in new[]{"LOCAL","ISOLATED","TRANSIT"}){
+var rows=Model.Items.Where(r=>r.Bucket==bucket).ToArray();
+<h2 class="h5">@(bucket=="LOCAL"?"Trong kho":bucket=="TRANSIT"?"Đang chuyển":"Cách ly")</h2>
+@if(rows.Length==0){<p>Không có số dư.</p>continue;}
+<div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Lượng</th><th>Đơn vị</th><th>Giá bình quân (₫)</th><th>Giá trị (₫)</th></tr></thead><tbody>
+@foreach(var row in rows){
+<tr><td>@row.ProductCode · @row.ProductName</td><td>@InputNumbers.Display(row.Quantity)</td><td>@row.UnitName</td><td>@(row.Cost?.ToString("N2")??"Thiếu giá")</td><td>@(row.Value?.ToString("N0")??"Chưa tính")</td></tr>}
+</tbody></table></div>
+<p>Phần có giá · @rows.Sum(r=>r.Value??0).ToString("N0") ₫ · @rows.Count(r=>r.Value==null) dòng thiếu giá</p>
+}}

@@ -1,0 +1,11 @@
+@model ListPage<AccountSummary>
+@{ViewData["Title"]="Tài khoản";}
+<div class="page-heading"><h1>Tài khoản</h1><a asp-action="Account" class="btn btn-primary">Thêm tài khoản</a></div>
+<section class="panel">
+<partial name="_TextSearch" model="Model.Filter" /><div class="table-responsive"><table class="table"><thead><tr><th>Tên đăng nhập</th><th>Nhân viên</th><th>Hoạt động</th><th>Thao tác</th></tr></thead><tbody>
+@foreach(var row in Model.Items){<tr><th>@row.UserName</th><td>@row.Employee</td><td><span class="status @(row.Active?"status-active":"")">@(row.Active?"Đang hoạt động":"Đã khóa")</span></td><td><a asp-action="Account" asp-route-id="@row.Id" aria-label="Sửa @row.UserName" title="Sửa @row.UserName" class="compact-action edit"><ui-icon name="edit" /><span class="visually-hidden">Sửa @row.UserName</span></a></td></tr>}
+</tbody></table></div><partial name="_ListPagination" model="Model.Filter" /></section>
+
+
+
+

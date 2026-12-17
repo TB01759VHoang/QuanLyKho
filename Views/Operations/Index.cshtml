@@ -1,0 +1,57 @@
+@model OperationsSettings
+@{ ViewData["Title"] = "Cài đặt vận hành"; }
+<div class="page-heading"><div><h1>Cài đặt vận hành</h1><p class="page-description">Quản lý giữ tồn và đếm lại theo kho.</p></div></div>
+<section class="panel mb-3">
+    <h2 class="h4">Đa đơn vị tính</h2>
+    <form asp-action="MultiUnit" method="post" class="d-flex align-items-center gap-3 flex-wrap">
+        <div class="form-check form-switch">
+            <input class="form-check-input" id="multi-unit-enabled" name="enabled" type="checkbox" value="true" checked="@Model.MultiUnitEnabled">
+            <label class="form-check-label" for="multi-unit-enabled">Bật đa đơn vị tính</label>
+        </div>
+        <button class="btn btn-outline-primary" type="submit"><ui-icon name="save" />Lưu chế độ đa đơn vị</button>
+    </form>
+</section>
+<section class="panel mb-3">
+    <h2 class="h4">Chế độ của từng kho</h2>
+    <p>Khi bật giữ hàng, kho ưu tiên lượng đã cam kết với khách. Yêu cầu nội bộ chỉ được cấp từ phần còn khả dụng.</p>
+    @foreach (var warehouse in Model.Warehouses){
+        var gaps=Model.Shortages.Count(g=>g.WarehouseId==warehouse.WarehouseId);
+        @if(gaps>0){<p role="status" class="mt-3 mb-0 text-danger">@warehouse.WarehouseCode còn @gaps mã chưa đủ hàng cho đơn đang mở. Hãy đối soát trước khi bật giữ hàng.</p>}
+        <form asp-action="Warehouse" method="post" class="row align-items-end g-3 py-3 border-bottom">
+            <input type="hidden" name="warehouseId" value="@warehouse.WarehouseId">
+            <div class="col-md-3"><strong>@warehouse.WarehouseName</strong><div class="form-text">@warehouse.WarehouseCode</div></div>
+            <div class="col-md-4">
+                <label class="form-label" for="reservation-@warehouse.WarehouseId">Chế độ giữ tồn</label>
+                <select class="form-select" name="mode" id="reservation-@warehouse.WarehouseId">
+                    <option value="0" selected="@(warehouse.ReservationMode == 0)">Tra tồn tham khảo</option>
+                    <option value="1" disabled="@(gaps>0 && warehouse.ReservationMode!=1)" selected="@(warehouse.ReservationMode == 1)">Giữ hàng khi duyệt</option>
+                    <option value="2" selected="@(warehouse.ReservationMode == 2)">Tạm dừng duyệt đơn mới</option>
+                </select>
+            </div>
+            <div class="col-md-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="recountEnabled" value="true" checked="@warehouse.RecountEnabled" id="recount-@warehouse.WarehouseId">
+                <label class="form-check-label" for="recount-@warehouse.WarehouseId">Yêu cầu đếm lại</label>
+            </div>
+            <div class="col-md-2"><button class="btn btn-outline-primary" type="submit"><ui-icon name="save" />Lưu cài đặt</button></div>
+        </form>
+    }
+</section>
+<section class="panel">
+    <h2 class="h4">Đơn mở cần đối soát trước khi bật giữ tồn</h2>
+    @if(Model.Shortages.Count == 0){
+        <p class="mb-0">Chưa phát hiện SKU thiếu hàng cho đơn mở.</p>
+    }else{
+        <div class="table-responsive"><table class="table">
+            <thead><tr><th>Kho</th><th>SKU</th><th>Cần giữ bù</th><th>Có thể bán</th><th>Thiếu</th><th>Đơn cần đối soát</th></tr></thead>
+            <tbody>
+            @foreach (var gap in Model.Shortages){
+                <tr><td>@gap.WarehouseCode</td><td>@gap.ProductCode</td><td>@gap.Demand</td><td>@gap.Available</td><td>@(gap.Demand-gap.Available)</td>
+                <td>@foreach(var sale in Model.Orders.Where(o=>o.WarehouseId==gap.WarehouseId&&o.ProductCode==gap.ProductCode)){
+                <a class="d-block" asp-controller="Sales" asp-action="Details" asp-route-id="@sale.SalesOrderId">@sale.OrderCode · @sale.Pending.ToString("0.##")</a>}
+                <a asp-controller="Supply" asp-action="Index" asp-route-search="@gap.ProductCode" asp-route-warehouseId="@gap.WarehouseId">Xem nguồn bổ sung</a></td></tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</section>
+

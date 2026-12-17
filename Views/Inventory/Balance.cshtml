@@ -1,0 +1,26 @@
+@model ListPage<QuanLyKho.Controllers.PeriodBalance>
+@{ViewData["Title"]="Báo cáo nhập xuất tồn";}
+<h1>Báo cáo nhập xuất tồn</h1>
+<p>Đối chiếu theo giờ Việt Nam, gồm cả ô cách ly. Hàng đang đi chỉ vào tồn kho đích khi đã nhận.</p>
+<section class="panel">
+<form method="get" class="row g-2 align-items-end mb-3">
+<div class="col-md-3"><label class="form-label" for="warehouseId">Kho</label><select id="warehouseId" class="form-select" asp-for="Filter.WarehouseId" asp-items="Model.Filter.Warehouses" name="warehouseId"><option value="">Tất cả kho được cấp</option></select></div>
+<div class="col-md-3"><label class="form-label" for="search">Mã hoặc tên sản phẩm</label><input type="search" class="form-control" id="search" name="search" value="@Model.Filter.Search" maxlength="150"></div>
+<div class="col-md-2"><label class="form-label" for="from">Từ ngày</label><input class="form-control" id="from" type="date" name="from" value="@Model.Filter.From?.ToString("yyyy-MM-dd")"></div>
+<div class="col-md-2"><label class="form-label" for="to">Đến ngày</label><input class="form-control" id="to" type="date" name="to" value="@Model.Filter.To?.ToString("yyyy-MM-dd")"></div>
+<div class="col-auto"><button class="btn btn-primary">Xem báo cáo</button></div>
+</form>
+@if(Model.Items.Count==0){<p role="status">Chưa có số liệu theo bộ lọc.</p>}
+@foreach(var row in Model.Items){
+    <section class="border-top py-3">
+    <h2 class="h5">@row.Warehouse · <a asp-action="History" asp-route-warehouseId="@row.WarehouseId" asp-route-search="@row.Code" asp-route-from="@Model.Filter.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.Filter.To?.ToString("yyyy-MM-dd")">@row.Code · @row.Product</a> (@row.Unit)</h2>
+    <p>Đầu kỳ <strong>@InputNumbers.Display(row.Opening)</strong> · Biến động <strong>@InputNumbers.Display(row.Net)</strong> · Cuối kỳ <strong>@InputNumbers.Display(row.Closing)</strong></p>
+    <div class="row gy-2">
+    <div class="col-md-4">Nhập @InputNumbers.Display(row.Inbound) · Bán @InputNumbers.Display(row.Sales) · Nội bộ @InputNumbers.Display(row.Internal)</div>
+    <div class="col-md-4">Chuyển đến @InputNumbers.Display(row.IncomingTransfer) · Chuyển đi @InputNumbers.Display(row.OutgoingTransfer)</div>
+    <div class="col-md-4">Khách trả @InputNumbers.Display(row.CustomerReturn) · Trả nhà cung cấp @InputNumbers.Display(row.SupplierReturn) · Điều chỉnh @InputNumbers.Display(row.Adjustment)</div>
+    </div>
+    </section>
+}
+<partial name="_ListPagination" model="Model.Filter"/>
+</section>

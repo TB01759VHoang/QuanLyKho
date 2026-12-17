@@ -1,0 +1,22 @@
+@using QuanLyKho.Data
+@inject IConfiguration Config
+@model ListPage<TransferSummary>
+@{ViewData["Title"]="Chuyển kho";int limit=Math.Clamp(Config.GetValue<int>("Warehouse:TransferWarningHours",48),1,8760);}
+<div class="page-heading"><h1>Chuyển kho</h1>
+@if(Access.Can(User,Access.Transfer)){<a asp-action="Create" class="btn btn-primary">Lập chuyển kho</a>}</div>
+<section class="panel">
+<p class="form-text">Cảnh báo khi chưa nhận đủ sau @limit giờ kể từ lúc xuất kho nguồn.</p>
+<partial name="_ListFilters" model="Model.Filter" /><div class="table-responsive"><table class="table"><thead><tr><th>Mã</th><th>Kho nguồn</th><th>Kho đích</th><th>Trạng thái</th><th>Đang vận chuyển</th><th class="detail-column">Chi tiết</th></tr></thead><tbody>
+@foreach(var row in Model.Items){<tr><th>@row.Code</th><td>@row.From</td><td>@row.To</td><td><status-badge value="@row.Status" /></td><td>@(row.Pending>0?row.Pending.ToString("0.##"):"—")
+@if(row.Pending>0 && row.DispatchedAt is DateTime sent){
+    var deadline=(ViewData["Due"] as Dictionary<int,DateTime?>)?.GetValueOrDefault(row.Id)??sent.AddHours(limit);
+    <small class="d-block">Cần nhận trước @WarehouseTime.Format(deadline) (VN)</small>
+    @if(DateTime.UtcNow>=deadline){<strong class="text-danger">Quá hạn nhận</strong>}
+}
+</td><td><a asp-action="Details" asp-route-id="@row.Id" class="compact-action eye detail-link" aria-label="Xem chi tiết @row.Code" title="Xem chi tiết @row.Code"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></td></tr>}
+</tbody></table></div>@if(Model.Items.Count==0){<p>Chưa có phiếu chuyển trong phạm vi được cấp.</p>}<partial name="_ListPagination" model="Model.Filter" /></section>
+
+
+
+
+

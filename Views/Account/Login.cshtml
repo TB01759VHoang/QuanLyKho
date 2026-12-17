@@ -1,0 +1,24 @@
+@model LoginForm
+@inject Microsoft.Extensions.Configuration.IConfiguration AppConfiguration
+@{ViewData["Title"]="Đăng nhập";bool demo=(AppConfiguration["ConnectionStrings:DefaultConnection"]??"").Contains("QuanLyKho_Integration_",StringComparison.Ordinal);}
+<div class="login-shell">
+<section class="login-story">
+<a asp-controller="Home" asp-action="Index" class="brand"><span class="brand-mark"><ui-icon name="warehouse" /></span><span>Quản lý kho<small>Thương mại & vận hành</small></span></a>
+<h2>Kho hàng gọn gàng.<br>Công việc rõ ràng.</h2>
+<p>Từ nhận hàng đến giao hàng. Theo dõi tồn kho, phối hợp cùng đội ngũ và nắm rõ từng chứng từ.</p>
+<div class="login-process"><span><ui-icon name="in" />Tiếp nhận</span><ui-icon name="chevron" /><span><ui-icon name="clipboard" />Kiểm tra</span><ui-icon name="chevron" /><span><ui-icon name="check" />Ghi sổ</span></div>
+</section>
+<section class="login-panel">
+<span class="auth-badge"><span class="online-dot"></span>@(demo?"Không gian demo":"Không gian làm việc")</span>
+<h1>Đăng nhập</h1><p class="page-description">Chào bạn, bắt đầu một ngày làm việc hiệu quả.</p>
+<form method="post" asp-action="Login">
+<input asp-for="ReturnUrl" type="hidden">
+@if(!ViewData.ModelState.IsValid){<div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>}
+<div class="mb-3"><label asp-for="UserName" class="form-label"></label><input asp-for="UserName" class="form-control" autocomplete="username" placeholder="Tên tài khoản của bạn" required data-desktop-autofocus><span asp-validation-for="UserName" class="text-danger"></span></div>
+<div class="mb-4"><label asp-for="Password" class="form-label"></label><div class="password-field"><input asp-for="Password" type="password" class="form-control" autocomplete="current-password" placeholder="Nhập mật khẩu" required><button type="button" class="icon-button" data-password-toggle aria-label="Hiện mật khẩu" aria-pressed="false"><ui-icon name="eye" /></button></div><span asp-validation-for="Password" class="text-danger"></span></div>
+<button class="btn btn-primary w-100" type="submit">Đăng nhập<ui-icon name="arrow" /></button>
+</form>
+<p class="login-note"><ui-icon name="shield" /><span>Sử dụng tài khoản được cấp. Cần hỗ trợ đăng nhập? Hãy liên hệ quản trị viên của bạn.</span></p>
+</section></div>
+
+

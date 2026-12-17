@@ -1,0 +1,13 @@
+@using QuanLyKho.Controllers
+@model DispatchRow[]
+@{ViewData["Title"]="Lịch xử lý";}
+<h1>Lịch xử lý</h1>
+<p>Việc chưa hẹn được xếp trước, sau đó đến lịch gần nhất. Giờ hiển thị theo Việt Nam.</p>
+@if(Model.Length==0){<p class="panel">Chưa có yêu cầu hẹn hoặc chuyến chờ giao lại.</p>}else{
+<div class="table-responsive"><table class="table"><thead><tr><th>Phiếu</th><th>Hẹn</th><th>Người cập nhật</th><th>Công việc</th></tr></thead><tbody>
+@foreach(var row in Model){
+var retry=row.Kind=="delivery";
+<tr><th><a asp-controller="@DispatchLog.Controller(row.Kind)" asp-action="Details" asp-route-id="@row.LinkId">@row.Code</a></th>
+<td>@if(row.DueAt is DateTime time){var late=retry?WarehouseTime.Day(time)<WarehouseTime.Today:time<DateTime.UtcNow;<span class="@(late?"text-danger":"")">@(late?"Quá hẹn · ":"")@(retry?WarehouseTime.Day(time).ToString("dd/MM/yyyy"):WarehouseTime.Format(time))</span>}else{<span>Chờ hẹn</span>}</td>
+<td>@row.UserName</td><td>@if(retry){<strong>Chờ giao lại · @row.Attempts lần chưa giao được</strong>}else if(row.Step=="ASK"){<strong>Kho cần phản hồi</strong>}<div>@row.Note</div></td></tr>}
+</tbody></table></div>}

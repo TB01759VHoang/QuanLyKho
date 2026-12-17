@@ -1,0 +1,104 @@
+@using QuanLyKho.Data
+@model DashboardModel
+@{ViewData["Title"]="Tổng quan";int pending=Model.PendingImports+Model.PendingExports;var myOrders=ViewData["SalesJobs"] as QuanLyKho.Controllers.SalesJob[];}
+@{
+    bool showBands=ViewData["StockBands"] is Dictionary<string,int>;
+    var series=Model.Activity;
+    var salesQueue=ViewData["SalesQueue"] is true;
+    bool admin=User.IsInRole(Access.Admin);
+    bool documentQueue=Access.Can(User,Access.PurchaseRead)||salesQueue;
+    bool queues=myOrders!=null||Model.ShowRequests||documentQueue;
+    bool lowStock=Access.Can(User,Access.WarehouseRead)&&Model.LowStock.Count>0;
+    ViewData["Title"]=Model.Heading;
+}
+<div class="page-heading chart-heading">
+    <h1>@Model.Heading</h1>
+    @if(Model.Warehouses.Count>0){
+    <form asp-action="Index" method="get" class="home-filter">
+        @if(series!=null){<input name="days" type="hidden" value="@series.Days.Length">}
+        <div><label asp-for="WarehouseId" class="visually-hidden">Phạm vi kho</label><select asp-for="WarehouseId" name="warehouseId" asp-items="Model.Warehouses" class="form-select"><option value="">Tất cả kho được cấp</option></select></div>
+        <button class="btn btn-outline-primary" type="submit"><ui-icon name="filter" />Lọc</button>
+    </form>}
+</div>
+<div class="chart-grid">
+    @if(!admin){
+        @foreach(var chart in Model.Charts){<partial name="_WorkChart" model="chart"/>}
+    }
+    @if(series!=null){<partial name="_Movement" model="Model" />}
+    @if(showBands){<partial name="_StockRing" model="Model" />}
+    @if(series!=null){<partial name="_PostingBars" model="Model" />}
+    @if(Model.ShowRequests){<partial name="_RequestBars" model="Model" />}
+    @if(admin){
+        @foreach(var chart in Model.Charts){<partial name="_WorkChart" model="chart"/>}
+    }
+</div>
+@if(queues||lowStock){
+<details class="dash-details mb-3" id="work-details" open="@(Model.Charts.Count==0&&series==null||myOrders?.Any(job=>job.Failed)==true)">
+<summary>@(queues&&lowStock?"Chứng từ chờ xử lý và cảnh báo tồn":queues?"Chứng từ chờ xử lý":"Cảnh báo tồn")</summary>
+<div class="@(queues&&lowStock?"dashboard-grid":"section-stack")">
+@if(queues){
+<div class="section-stack">
+@if(myOrders!=null){
+<section class="panel" aria-labelledby="my-sales">
+<div class="queue-heading"><h2 id="my-sales">Đơn của tôi đang chờ kho</h2><span class="count-pill">@myOrders.Length</span></div>
+<p>Kho phụ trách chốt xuất. Bạn theo dõi lịch giao và báo khách khi có thay đổi.</p>
+@if(myOrders.Length==0){<p>Không có đơn chờ kho hoặc cần liên hệ khách.</p>}
+@foreach(var job in myOrders){
+<div class="d-flex flex-wrap gap-2 align-items-center justify-content-between py-3 border-top">
+<a class="fw-semibold" asp-controller="Sales" asp-action="Details" asp-route-id="@job.SalesOrderId">@job.OrderCode</a>
+@if(job.Failed){<strong class="text-danger">Giao chưa thành công · Cần liên hệ khách</strong>}
+else if(job.LastStep=="RETRY"&&job.DueAt is DateTime retry){<span>Chờ kho giao lại · @WarehouseTime.Day(retry).ToString("dd/MM/yyyy")</span>}
+else if(job.LastStep=="ASK"){<span>Đã xin lịch · Chờ kho trả lời</span>}
+else if(job.DueAt.HasValue){<span>Báo khách lịch kho · @WarehouseTime.Format(job.DueAt.Value)</span>}
+else{<a asp-controller="Sales" asp-action="Details" asp-route-id="@job.SalesOrderId">Xin lịch kho</a>}
+</div>}
+</section>}
+@if(Model.ShowRequests){
+<section class="panel" aria-labelledby="request-queue">
+    <div class="panel-title">
+        <div class="queue-heading"><h2 id="request-queue">Việc xuất nội bộ</h2><span class="count-pill">@Model.RequestCount</span></div>
+        <a asp-controller="DepartmentRequests" asp-action="Index" asp-route-work="true" asp-route-warehouseId="@Model.WarehouseId">Xem tất cả</a>
+    </div>
+    @if(Model.RequestCount==0){<p class="mb-0">Chưa có yêu cầu nội bộ cần bạn xử lý.</p>}
+    @foreach(var task in Model.RequestTasks){
+        var action=task.Status switch{"DRAFT"=>"Cần chỉnh sửa","SUBMITTED"=>"Trưởng phòng duyệt","DEPARTMENT_APPROVED"=>"Quản lý kho duyệt","APPROVED"=>"Kiểm tra và cấp","PARTIALLY_ISSUED" when Access.Can(User,Access.DepartmentIssue)=>"Kiểm tra và cấp tiếp",_ when Access.Can(User,Access.DepartmentWarehouseApprove)=>"Đối chiếu bàn giao",_=>"Xác nhận đã nhận"};
+        <div class="d-flex gap-2 flex-wrap align-items-center justify-content-between py-3 border-top">
+            <a class="fw-semibold" asp-controller="DepartmentRequests" asp-action="Details" asp-route-id="@task.Id">@task.Code</a>
+            <span>@task.Warehouse · @action</span>
+        </div>
+    }
+</section>
+}
+@if(documentQueue){
+<section class="panel">
+<div class="panel-title"><div><div class="queue-heading"><h2>Nhập và xuất bán chờ xử lý</h2><span class="count-pill">@pending</span></div><p>Tiếp tục công việc từ những phiếu đang chờ.</p></div><ui-icon name="clock" /></div>
+@if(Model.Documents.Count==0){
+<div class="empty-state"><div class="empty-icon"><ui-icon name="check" /></div><h3>Đã xử lý hết phiếu nhập và xuất bán</h3><p>Không có phiếu nhập chờ kiểm hoặc phiếu xuất bán chờ ghi sổ.</p></div>
+}else{
+<div class="table-responsive"><table class="table queue-table"><thead><tr><th>Chứng từ</th><th>Kho</th><th>Trạng thái</th><th><span class="visually-hidden">Thao tác</span></th></tr></thead><tbody>
+@foreach(var row in Model.Documents.Take(6)){
+<tr><td><div class="document-cell"><ui-icon name="@(row.Controller=="Imports"?"in":"out")" /><div><span class="code queue-code" title="@row.Code">@row.Code</span><small>@(row.Controller=="Imports"?"Nhập kho":"Xuất kho")</small></div></div></td><td>@row.Warehouse</td><td><status-badge value="@row.Status" /></td><td><a class="compact-action eye detail-link" asp-controller="@row.Controller" asp-action="Details" asp-route-id="@row.Id" aria-label="Xem chi tiết @row.Code" title="Xem chi tiết @row.Code"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></td></tr>
+}
+</tbody></table></div>}
+@if(Model.Documents.Count>0){<div class="queue-footer"><span>Hiển thị @Math.Min(6,Model.Documents.Count) / @pending phiếu đang chờ</span></div>}
+</section>
+}
+</div>
+}
+@if(lowStock){
+<section class="panel"><div class="panel-title"><div><h2>Hàng dưới ngưỡng tồn</h2><a asp-controller="Supply" asp-action="Index" asp-route-warehouseId="@Model.WarehouseId" asp-route-status="LOW">Xem kế hoạch bổ sung</a></div><ui-icon name="box" /></div>
+<div class="table-responsive"><table class="table"><thead><tr><th>Kho / SKU</th><th>Tồn</th><th>Tối thiểu</th></tr></thead><tbody>
+@foreach(var row in Model.LowStock){<tr><th><a asp-controller="Inventory" asp-action="Index" asp-route-warehouseId="@row.WarehouseId" asp-route-productId="@row.ProductId" asp-route-search="@row.Product">@row.Warehouse / @row.Product</a></th><td>@row.Quantity</td><td>@row.Minimum</td></tr>}
+</tbody></table></div>
+</section>}
+</div>
+</details>
+}
+<partial name="_Today" model="Model"/>
+@section Scripts {
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}
+
+
+
+

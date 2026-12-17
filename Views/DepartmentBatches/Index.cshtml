@@ -1,0 +1,142 @@
+@model BatchScreen
+@{
+    ViewData["Title"]="Soạn theo đợt";
+    var batch=Model.Batch;
+    bool mine=batch?.ActorId.ToString()==User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var policies=new Dictionary<string,string>{{"fifo","Gửi trước, cấp trước"},{"urgent","Khẩn đã duyệt trước"},{"whole","Chỉ cấp phiếu đủ hàng"},{"ratio","Chia theo tỷ lệ còn cần"}};
+}
+<div class="page-heading"><div><h1>Soạn theo đợt</h1>
+<p class="page-description">Gom các phiếu đã duyệt đủ hai cấp, kể cả phần còn chờ từ ca trước. Hàng đã giữ cho đơn bán được loại khỏi lượng có thể cấp.</p></div>
+<a asp-controller="DepartmentRequests" asp-action="Index">Về yêu cầu nội bộ</a></div>
+@if(!Model.Ready){<p class="alert alert-warning">Cần cập nhật dữ liệu 032 để xuất theo đợt. Các phiếu hiện có vẫn được giữ nguyên.</p>}
+else if(Model.Plan is not {} plan){<p role="status">Bạn chưa được phân công kho đang hoạt động.</p>}
+else {
+    var picks=plan.Picks;
+    var byLine=plan.Allocations.ToDictionary(a=>a.Line.LineId);
+    var requests=plan.Allocations.GroupBy(a=>a.Line.RequestId).ToList();
+    var warehouse=Model.Warehouses.Single(w=>w.WarehouseId==plan.WarehouseId);
+    bool picking=batch?.State=="PICKING";
+    bool reconcile=batch?.State=="RECONCILE";
+    bool posted=batch?.State=="POSTED";
+    <section class="panel">
+    @if(batch==null){
+        <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-5"><label class="form-label" for="batchWarehouse">Kho cấp</label>
+        <select class="form-select" name="warehouseId" id="batchWarehouse">
+        @foreach(var w in Model.Warehouses){<option value="@w.WarehouseId" selected="@(w.WarehouseId==plan.WarehouseId)">@w.WarehouseName</option>}
+        </select></div>
+        <details class="col-md-4" open="@(plan.Policy!="fifo")"><summary>Phân bổ · @policies[plan.Policy]</summary><label for="batchRule" class="form-label">Quy tắc phân bổ</label>
+        <select name="policy" id="batchRule" class="form-select">
+        @foreach(var p in policies){<option value="@p.Key" selected="@(p.Key==plan.Policy)">@p.Value</option>}
+        </select></details>
+        <div class="col-md-3"><button class="btn btn-outline-primary">Xem phân bổ</button></div>
+        </form>
+        <p class="form-text mt-3">Xem trước chưa giữ hàng. Thời điểm nhận soạn là mốc chốt. Số còn thiếu giữ thứ tự khi sang đợt mới.</p>
+    }else{
+        <h2 class="h5">@warehouse.WarehouseName · @policies[plan.Policy]</h2>
+        <p>Đợt @batch.BatchId.ToString("N")[..8] · @batch.Owner · @WarehouseTime.Format(batch.CreatedAt)</p>
+        @if(picking){<p class="alert alert-info">Đang soạn. Giữ hàng đến @WarehouseTime.Format(batch.ExpiresAt). Chỉ người nhận soạn được xác nhận xuất.</p>}
+        else if(reconcile){<p class="alert alert-warning">Khay đã hết giờ soạn. Hàng vẫn được giữ. Đối chiếu danh sách lấy hàng và trả về đúng ô để mở đợt mới.</p>}
+        else if(posted){<p class="alert alert-success">Đã ghi sổ @plan.IssueCount phiếu. Theo dõi bàn giao trên từng phiếu.</p>}
+        else{<p class="alert alert-warning">@(batch.State=="EXPIRED"?"Đã hết thời gian giữ hàng.":"Đã bỏ đợt.") Chưa ghi sổ đợt này. Kiểm tra hàng tại ô trước khi soạn lại.</p>}
+        <a asp-action="Index" asp-route-warehouseId="@plan.WarehouseId">Xem tình trạng kho hiện tại</a>
+        @foreach(var w in Model.Warehouses.Where(w=>w.WarehouseId!=plan.WarehouseId)){<a class="ms-3" asp-action="Index" asp-route-warehouseId="@w.WarehouseId">@w.WarehouseName</a>}
+    }
+    </section>
+    <section class="panel mt-3">
+    <h2 class="h4">@(posted?"Đã xuất":picking?"Đang soạn":batch==null?"Có thể cấp":"Phân bổ cũ") @plan.IssueCount trên @requests.Count phiếu</h2>
+    @if(requests.Count==0){<p role="status">Không có yêu cầu đã duyệt còn chờ tại kho này.</p>}
+    else{
+    var waiting=requests.Count(g=>g.All(a=>a.Quantity==0));var partial=requests.Count(g=>g.Any(a=>a.Quantity>0)&&g.Any(a=>a.Waiting>0));
+    <p>@if(waiting>0){<strong>@waiting phiếu chưa cấp được. </strong>}@if(partial>0){<strong>@partial phiếu chỉ cấp được một phần. </strong>}Chỉ ghi giảm đúng số trong cột “Đợt này”.</p>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Yêu cầu</th><th>Sản phẩm</th><th>Đơn vị</th><th>Đã cấp trước</th><th>Cần thêm</th><th>Đợt này</th><th>Còn chờ</th><th>Ô lấy hàng</th></tr></thead>
+    <tbody>
+    @foreach(var a in plan.Allocations){
+        var l=a.Line;
+        <tr><th><a asp-controller="DepartmentRequests" asp-action="Details" asp-route-id="@l.RequestId">@l.Code</a>
+        <span class="d-block fw-normal">@l.Department · @l.Receiver</span>
+        <small class="d-block">@WarehouseTime.Format(l.SentAt)</small>
+        @if(l.UrgentReason!=null){<span class="d-block text-danger">Khẩn · @l.UrgentReason</span>}</th>
+        <td>@l.Product</td><td>@l.Unit</td><td>@InputNumbers.Display(l.Issued)</td><td>@InputNumbers.Display(l.Need)</td>
+        <td class="fw-bold" data-allocated="@l.LineId">@InputNumbers.Display(a.Quantity)</td><td>@InputNumbers.Display(a.Waiting)</td>
+        <td>@if(a.Quantity==0){@(a.Exception??"Chờ bổ sung") @if(Access.Can(User,Access.PurchaseRead)){<a asp-controller="Imports" asp-action="Index" asp-route-warehouseId="@plan.WarehouseId">Kiểm hàng về</a>}}else{
+        @foreach(var pick in picks.Where(p=>p.LineId==l.LineId)){<span class="d-block">@pick.Bin · @InputNumbers.Display(pick.Quantity)</span>}}
+        @if(a.Waiting>0&&batch==null&&Access.Can(User,Access.WarehouseRead)){<a class="d-block" asp-controller="Supply" asp-action="Index" asp-route-warehouseId="@plan.WarehouseId" asp-route-productId="@l.ProductId">Tìm nguồn hàng</a>}</td></tr>
+    }
+    </tbody></table></div>
+    @if(batch==null&&Access.Can(User,Access.DepartmentWarehouseApprove)){
+        <details class="my-3"><summary>Xác nhận hoặc bỏ ưu tiên khẩn</summary>
+        <form asp-action="Priority" method="post" class="row g-2 mt-2 align-items-end">
+        <input type="hidden" name="warehouseId" value="@plan.WarehouseId"/>
+        <div class="col-md-4"><label class="form-label" for="urgentRequest">Yêu cầu</label><select id="urgentRequest" name="requestId" class="form-select">
+        @foreach(var g in requests){<option value="@g.Key">@g.First().Line.Code · @g.First().Line.Department</option>}</select></div>
+        <div class="col-md-5"><label class="form-label" for="urgentReason">Lý do và ảnh hưởng nếu chậm</label><input class="form-control" id="urgentReason" name="reason" maxlength="300" required/></div>
+        <div class="col-md-3"><button name="clear" value="false" class="btn btn-outline-primary">Khẩn 8 giờ</button> <button name="clear" value="true" class="btn btn-link">Bỏ khẩn</button></div>
+        </form></details>
+    }
+    @if(batch==null&&plan.IssueCount==0){<p class="alert alert-warning">Chưa có hàng phù hợp để xuất. Kiểm tra nhập hàng, điều chuyển hoặc hẹn lại cho phòng yêu cầu.</p>
+        <a asp-controller="DepartmentRequests" asp-action="Shortages">Xử lý thiếu hàng</a>}
+    @if(batch==null&&plan.IssueCount>0){
+        <form asp-action="Pick" method="post"><input type="hidden" name="warehouseId" value="@plan.WarehouseId">
+        <input type="hidden" name="policy" value="@plan.Policy"><input type="hidden" name="digest" value="@Model.Digest">
+        <button class="btn btn-primary">Nhận soạn @plan.IssueCount phiếu · Giữ 30 phút</button></form>
+    }
+    }
+    </section>
+    @if(picks.Length>0&&(picking||posted||reconcile)){
+    <section class="panel my-3"><h2 class="h4">Danh sách lấy hàng theo ô</h2>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Ô</th><th>Sản phẩm</th><th>Tổng lấy</th><th>Chia theo phiếu</th></tr></thead><tbody>
+    @foreach(var g in picks.GroupBy(p=>new{p.Bin,p.ProductId}).OrderBy(g=>g.Key.Bin)){
+        var l=byLine[g.First().LineId].Line;
+        <tr><th>@g.Key.Bin</th><td>@l.Product</td><td>@InputNumbers.Display(g.Sum(p=>p.Quantity)) @l.Unit</td>
+        <td>@foreach(var p in g){<span class="d-block">@byLine[p.LineId].Line.Code · @byLine[p.LineId].Line.Department · @InputNumbers.Display(p.Quantity)</span>}</td></tr>
+    }
+    </tbody></table></div>
+    @if(Model.Progress is {} progress){
+        <p class="alert alert-info">Khay @progress.Tray · @progress.Sender bàn giao lúc @WarehouseTime.Format(progress.CreatedAt)</p>}
+    @if(reconcile && Model.Progress is {} saved){
+        var recorded=System.Text.Json.JsonSerializer.Deserialize<decimal[]>(saved.ProgressJson) ?? [];
+        <h3 class="h5">Đã lấy theo lần lưu khay</h3>
+        <ul>
+        @for(int i=0;i<picks.Length && i<recorded.Length;i++){
+            var pick=picks[i];
+            var line=byLine[pick.LineId].Line;
+            if(recorded[i]>0){<li>@pick.Bin · @line.Product · @line.Code · @InputNumbers.Display(recorded[i]) @line.Unit</li>}
+        }
+        </ul>
+        <p class="form-text">Đối chiếu với hàng có trong khay trước khi xác nhận trả về ô.</p>
+    }
+    @if(batch!=null&&picking&&mine&&Model.CanStage){
+        var taken=Model.Progress!=null?System.Text.Json.JsonSerializer.Deserialize<decimal[]>(Model.Progress.ProgressJson)!:new decimal[picks.Length];
+        <details class="my-3"><summary>Lưu khay tạm hoặc bàn giao ca</summary>
+        <form asp-action="HandOver" method="post" class="mt-2">
+        <input type="hidden" name="warehouseId" value="@plan.WarehouseId"><input type="hidden" name="batchId" value="@batch.BatchId">
+        <input type="hidden" name="last" value="@(Model.Progress?.NoteId??0)">
+        <div class="row g-2"><label class="col-md-6">Khay và vị trí cất<input name="tray" required maxlength="80" class="form-control" value="@Model.Progress?.Tray"></label>
+        <label class="col-md-6">Người tiếp nhận<select name="receiver" class="form-select">
+        <option value="@batch.ActorId">@batch.Owner · Giữ việc</option>
+        @foreach(var who in Model.Pickers.Where(w=>w.UserId!=batch.ActorId)){<option value="@who.UserId">@who.UserName</option>}
+        </select></label></div>
+        <div class="table-responsive"><table class="table"><thead><tr><th>Phiếu và ô</th><th>Cần lấy</th><th>Đã lấy</th><th>Còn lấy theo lần lưu</th></tr></thead><tbody>
+        @for(int i=0;i<plan.Picks.Length;i++){
+            var p=plan.Picks[i];var l=byLine[p.LineId].Line;
+            <tr><th>@l.Code · @p.Bin · @l.Product</th><td>@InputNumbers.Display(p.Quantity)</td>
+            <td><input name="taken" aria-label="Đã lấy dòng @(i+1)" class="form-control" type="number" required step="1" min="0" max="@InputNumbers.Input(p.Quantity)" value="@InputNumbers.Input(taken[i])"></td>
+            <td>@InputNumbers.Display(p.Quantity-taken[i]) @l.Unit</td></tr>}
+        </tbody></table></div>
+        <button class="btn btn-outline-primary">Lưu khay và giữ 12 giờ</button>
+        <p class="form-text">Phải chốt hoặc trả hàng về ô trước khi hết giờ. Lưu khay chưa trừ tồn kho.</p></form></details>}
+    @if(batch!=null&&picking&&mine){
+        <form asp-action="Finish" method="post"><input type="hidden" name="warehouseId" value="@plan.WarehouseId">
+        <input type="hidden" name="batchId" value="@batch.BatchId"><input type="hidden" name="intent" value="post">
+        <label class="form-check my-3"><input type="checkbox" class="form-check-input" name="counted" value="true" required> Đã đối chiếu mã hàng, ô và số lượng thực lấy cho từng phiếu.</label>
+        <button class="btn btn-primary">Xác nhận xuất @plan.IssueCount phiếu và ghi sổ · @warehouse.WarehouseName</button></form>
+    }
+    @if(batch!=null&&(picking||reconcile)&&(mine||Access.Can(User,Access.DepartmentWarehouseApprove))){
+        <form asp-action="Finish" method="post" class="mt-3" data-confirm="Đã trả hàng đã soạn về đúng ô trước khi bỏ đợt?">
+        <input type="hidden" name="warehouseId" value="@plan.WarehouseId"><input type="hidden" name="batchId" value="@batch.BatchId">
+        @if(reconcile||Model.Progress!=null){<label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="trayReturned" value="true" required> Đã kiểm và trả hàng trong khay về đúng ô.</label>}
+        <button class="btn btn-outline-danger" name="intent" value="cancel">Bỏ đợt và giải phóng hàng</button></form>
+    }
+    </section>}
+}

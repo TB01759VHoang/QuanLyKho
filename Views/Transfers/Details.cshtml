@@ -1,0 +1,104 @@
+@model TransferDetails
+@inject TransferLotReceiveHttpGate LotReceiveGate
+@inject TransferLotSourceHttpGate LotSourceGate
+@{
+    ViewData["Title"]=Model.Transfer.TransferCode;
+    var transfer=Model.Transfer;
+    var sameWarehouse=transfer.FromWarehouseId==transfer.ToWarehouseId;
+    var source=Access.CanAccess(User,transfer.FromWarehouseId);
+    var destination=Access.CanAccess(User,transfer.ToWarehouseId);
+    var supervisor=Access.Can(User,Access.PostTransfer);
+}
+<a asp-action="Index">Danh sách chuyển kho</a><h1 class="mt-3">@(sameWarehouse?"Chuyển vị trí":"Chuyển kho") · @transfer.TransferCode</h1>
+@if(transfer.Status=="IN_TRANSIT"&&destination){@await Component.InvokeAsync("Dispatch",new{kind="transfer",id=transfer.TransferId,warehouse=transfer.ToWarehouseId})}
+@if(!sameWarehouse && transfer.Status!="CANCELLED"){
+    @await Html.PartialAsync("_Workflow",(new[]{"Chờ xuất kho nguồn","Đang vận chuyển","Đã đối chiếu kho đích"},transfer.Status=="COMPLETED"?2:transfer.Status=="IN_TRANSIT"?1:0))
+}
+@if(transfer.Status=="APPROVED" && source && destination && Access.Can(User,Access.Transfer)){
+<div class="d-flex gap-3 align-items-center flex-wrap mb-3">
+<a asp-action="Edit" asp-route-id="@transfer.TransferId" class="btn btn-outline-primary"><ui-icon name="edit" />Sửa phiếu chưa chốt</a>
+<form asp-action="Cancel" asp-route-id="@transfer.TransferId" method="post" data-confirm="Hủy phiếu chuyển chưa chốt?"><button class="btn btn-outline-danger" type="submit">Hủy phiếu chưa chốt</button></form>
+</div>
+}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<section class="panel mb-3"><p>@Model.From → @Model.To · <strong><status-badge value="@transfer.Status" /></strong></p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Ô nguồn</th><th>Ô đích</th><th>Số chuyển</th>
+@if(!sameWarehouse){<th>Đã nhận</th><th>Đang vận chuyển</th><th>Thất lạc</th>}</tr></thead><tbody>
+@foreach(var line in Model.Lines){
+    <tr data-transfer-line="@line.Id"><td>@line.Product</td><td>@line.From</td><td>@((ViewData["ActualBins"] as Dictionary<int,string>)?.GetValueOrDefault(line.Id)??line.To)</td><td>@line.Quantity.ToString("0.##")</td>
+    @if(!sameWarehouse){<td data-transfer-received>@line.Received.ToString("0.##")</td><td data-transfer-pending>@line.Pending.ToString("0.##")</td><td>@line.Lost.ToString("0.##")</td>}</tr>
+}
+</tbody></table></div>
+@if(Model.PostingId is long postingId){<p>Mã ghi sổ xuất <strong>@postingId</strong>@if(Model.DispatchedAt is DateTime sent){<span> · @WarehouseTime.Format(sent) (VN)</span>}</p>}
+@if(transfer.Status=="APPROVED" && source && (supervisor || (!sameWarehouse && Access.Can(User,Access.Export)))){
+@foreach(var risk in ViewData["SourceLimits"] as QuanLyKho.Controllers.SourceRisk[]??[]){
+<div class="alert alert-warning">
+<strong>@risk.ProductCode</strong> · Còn @InputNumbers.Display(risk.AfterShip) @risk.UnitName sau chuyển, dưới mức @InputNumbers.Display(risk.Minimum).
+@if(risk.Approved){<span>Quản lý nguồn đã chấp thuận.</span>}
+else if(supervisor&&risk.AfterShip>=0){
+<form method="post" asp-action="AcceptLimit" asp-route-id="@transfer.TransferId" class="mt-2">
+<input type="hidden" name="product" value="@risk.ProductId"><input type="hidden" name="after" value="@InputNumbers.Display(risk.AfterShip)"><input type="hidden" name="minimum" value="@InputNumbers.Display(risk.Minimum)">
+<label class="form-label">Lý do chuyển dưới mức tối thiểu<input required name="reason" class="form-control" maxlength="250"></label>
+<button class="btn btn-outline-dark">Chấp thuận mức còn</button></form>}
+else{<span>@(risk.AfterShip<0?"Không đủ hàng để chuyển.":"Chờ quản lý nguồn chấp thuận.")</span>}</div>}
+<p>@(sameWarehouse?"Chuyển vị trí sẽ ghi giảm ô nguồn và ghi tăng ô đích cùng lúc.":"Xác nhận xuất sẽ trừ tồn kho nguồn và đưa hàng vào danh sách đang vận chuyển.")</p>
+@if(!((ViewData["SourceLimits"] as QuanLyKho.Controllers.SourceRisk[])?.Any(r=>!r.Approved)??false)){
+<form asp-action="Post" asp-route-id="@transfer.TransferId" method="post" data-native-transfer-source><input name="requestId" type="hidden" value="@Model.RequestId">
+<button class="btn btn-primary" type="submit">@(sameWarehouse?"Xác nhận đổi ô":"Xác nhận xuất kho nguồn")</button></form>
+}}
+</section>
+@if(transfer.Status=="APPROVED" && source && (supervisor || (!sameWarehouse && Access.Can(User,Access.Export)) || (destination && Access.Can(User,Access.Transfer))) && LotSourceGate.Allows(User)){
+    @await Html.PartialAsync("_LotSource",Model)
+}
+@if(ViewData["Routes"] is QuanLyKho.Controllers.BinRoute[] routes){
+<section class="panel mb-3"><h2 class="h5">Đổi ô nhận cho phần đang đi</h2>
+@foreach(var r in routes){
+<p>@r.OldBin → @r.NewBin · @r.Reason · @r.UserName · @(r.Accepted==null?"Chờ kho nhận":r.Accepted==true?"Đã xác nhận":"Từ chối")</p>
+@if(destination&&r.Accepted==null&&transfer.Status=="IN_TRANSIT"&&(Access.Can(User,Access.Receive)||supervisor)){
+<form method="post" asp-action="Reroute" asp-route-id="@transfer.TransferId" class="d-flex gap-2">
+<input type="hidden" name="route" value="@r.RouteId"><input type="hidden" name="line" value="@r.TransferDetailId">
+<button class="btn btn-outline-primary" name="decision" value="yes">Xác nhận nhận ở ô mới</button>
+<button class="btn btn-outline-danger" name="decision" value="no">Giữ ô cũ</button></form>}}
+@if(transfer.Status=="IN_TRANSIT"&&(source&&Access.Can(User,Access.Transfer)||destination&&(supervisor||Access.Can(User,Access.Receive)))){
+<form method="post" asp-action="Reroute" asp-route-id="@transfer.TransferId" class="row g-2 align-items-end">
+<label class="col-md">Hàng đang đi<select name="line" class="form-select" required>@foreach(var l in Model.Lines.Where(l=>l.Pending>0)){<option value="@l.Id">@l.Product · Từ @l.From</option>}</select></label>
+<label class="col-md">Ô nhận mới<select name="bin" class="form-select" required>@foreach(var b in (WarehouseLocation[])ViewData["NewBins"]!){<option value="@b.LocationId">@b.LocationCode</option>}</select></label>
+<label class="col-md">Lý do<input name="reason" class="form-control" required maxlength="250"></label>
+<div class="col-md-auto"><button class="btn btn-outline-secondary">Đề nghị đổi ô</button></div></form>}
+</section>}
+@if(transfer.Status=="IN_TRANSIT" && destination && (supervisor || Access.Can(User,Access.Receive))){
+    if(!sameWarehouse && LotReceiveGate.Allows(User)){
+        @await Html.PartialAsync("_LotReceive",Model)
+    }
+    var outstanding = Model.Lines.Where(line=>line.Pending>0).ToList();
+    <section class="panel mb-3" data-native-transfer-receive>
+        <h2 class="h4">Xác nhận tại kho đích</h2>
+        <p>Nhập số thực nhận. Nếu nhận thiếu, ghi lý do để tiếp tục theo dõi phần còn trên đường.</p>
+        <form asp-action="Receive" asp-route-id="@transfer.TransferId" method="post">
+            <input name="requestId" type="hidden" value="@Model.RequestId">
+            <div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Còn trên đường</th><th>Thực nhận</th>
+            @if(supervisor && source){<th>Xác nhận thất lạc</th>}</tr></thead><tbody>
+            @for(int i=0;i<outstanding.Count;i++){
+                var line=outstanding[i];
+                var limit=line.Pending.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                <tr><td>@line.Product<input type="hidden" name="Lines[@i].LineId" value="@line.Id"></td><td>@line.Pending.ToString("0.##")</td>
+                <td><input class="form-control" name="Lines[@i].Quantity" type="number" value="0" min="0" max="@limit" step="1" aria-label="Số nhận dòng @(i+1)" required></td>
+                @if(supervisor && source){<td><input class="form-control" name="Lines[@i].LostQuantity" type="number" value="0" min="0" max="@limit" step="1" aria-label="Số thất lạc dòng @(i+1)" required></td>}
+                </tr>
+            }
+            </tbody></table></div>
+            <label class="form-label" for="receive-note">Ghi chú đối chiếu</label>
+            <textarea class="form-control mb-3" id="receive-note" name="Note" maxlength="250" rows="2"></textarea>
+            <button class="btn btn-primary" type="submit">Ghi nhận đợt nhận</button>
+        </form>
+    </section>
+}
+@if(Model.Receipts.Count>0){
+<section class="panel"><h2 class="h4">Biên bản nhận và đối chiếu</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Ghi sổ</th><th>Người xác nhận</th><th>Thời điểm (VN)</th><th>Đã nhận</th><th>Thất lạc</th><th>Ghi chú</th></tr></thead><tbody>
+@foreach(var receipt in Model.Receipts){<tr><td>@receipt.PostingId</td><td>@receipt.Employee</td><td>@WarehouseTime.Format(receipt.PostedAt)</td>
+<td>@receipt.Received.ToString("0.##")</td><td>@receipt.Lost.ToString("0.##")</td><td>@receipt.Note</td></tr>}
+</tbody></table></div>
+</section>
+}
+

@@ -1,0 +1,206 @@
+@using QuanLyKho.Controllers
+@inject WarehouseDbContext Db
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
+@{
+    bool Can(string key) => Access.Can(User, key);
+    bool admin = User.IsInRole(Access.Admin);
+    bool manager = !admin && Can(Access.ApproveCount);
+    bool warehouse = Can(Access.WarehouseRead);
+    bool purchase = Can(Access.PurchaseRead);
+    bool sale = Can(Access.SalesRead);
+    bool floor = Can(Access.Receive) || Can(Access.Export) || Can(Access.DepartmentIssue) || Can(Access.Count);
+    bool accountant = Can(Access.Audit) && !admin && !floor && !manager && !Can(Access.PurchaseWrite) && !Can(Access.SalesWrite);
+    bool buyer = warehouse && purchase && !floor && !manager && !admin && !accountant;
+    bool drive = User.HasClaim(Access.PermissionClaim, Access.Drive);
+    bool onlyDrive = drive && !admin && User.FindAll(Access.PermissionClaim).All(c => c.Value == Access.Drive);
+    bool dept = Config.GetValue<bool>("DepartmentRequests:Enabled") && Can(Access.DepartmentRead);
+    bool lead = dept && Can(Access.DepartmentApprove) && !floor;
+    string current = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    string act = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var query = Context.Request.Query;
+    var links = new List<(string Group, string Icon, string Name, string Href, bool Here, string Words, bool Secondary)>();
+
+    void Add(string group, string icon, string name, string controller, string action = "Index",
+        object? args = null, string words = "", bool? here = null, bool secondary = false)
+    {
+        links.Add((group, icon, name, Url.Action(action, controller, args)!,
+            here ?? (current == controller && act == action), words, secondary));
+    }
+
+    if (!onlyDrive)
+    {
+        Add("Trang chủ", "grid", "Tổng quan", "Home", words: "Dashboard");
+        if (await WorkDesk.Ready(Db, Context.RequestAborted))
+        {
+            Add("Trang chủ", "clipboard", "Công việc của tôi", "Work", words: "Thông báo quá hạn đề xuất sai lệch");
+            if (dept && Can(Access.DepartmentApprove))
+                Add("Xử lý và đối soát", "clock", "Ủy quyền duyệt", "Work", "Delegations", secondary: true);
+            if (admin)
+                Add("Quản trị", "clock", "Lịch sử thay đổi quyền", "Work", "History", secondary: true);
+            if (warehouse && (Can(Access.RefundConfirm) || Can(Access.RefundCreate)))
+                Add("Xử lý và đối soát", "clipboard", "Thu chi hoàn tiền", "Work", "Finance", secondary: true);
+        }
+    }
+    if (drive) Add("Giao hàng", "out", "Chuyến của tôi", "Drivers");
+
+    if (warehouse && !accountant)
+    {
+        Add("Tồn kho", "box", "Số dư tồn", "Inventory", words: "Tra cứu tồn");
+        if (!buyer) Add("Tồn kho", "transfer", "Chuyển kho", "Transfers", here: current == "Transfers");
+    }
+
+    if (accountant)
+    {
+        Add("Đối soát", "clipboard", "Sổ kho", "Books", here: current == "Books" && !query.ContainsKey("report"));
+        if (purchase) Add("Chứng từ", "in", "Nhập kho", "Imports");
+        if (sale) Add("Chứng từ", "out", "Đơn bán và xuất kho", "Sales");
+        Add("Báo cáo", "grid", "Báo cáo ghi sổ", "Books", args: new { report = true },
+            here: current == "Books" && query.ContainsKey("report"), secondary: true);
+    }
+    else
+    {
+        if (purchase)
+        {
+            string inbound = buyer ? "Mua hàng" : "Nhập kho";
+            if (buyer) Add(inbound, "clipboard", "Đơn mua", "Purchases", here: current == "Purchases");
+            Add(inbound, "in", buyer ? "Phiếu nhập" : "Phiếu nhập chờ kiểm", "Imports", words: "Nhập hàng", here: current == "Imports");
+            if (!buyer) Add(inbound, "clipboard", "Đơn mua", "Purchases", here: current == "Purchases");
+            if (warehouse)
+                Add(buyer ? inbound : "Mua hàng", "grid", "Kế hoạch bổ sung", "Supply", secondary: !buyer);
+        }
+        if (sale)
+        {
+            string outbound = Can(Access.Export) || Can(Access.PostExport) ? "Xuất kho" : "Bán và giao hàng";
+            if (outbound == "Xuất kho")
+                Add(outbound, "out", "Phiếu xuất chờ chốt", "Exports", "Pending", words: "Xuất bán", here: current == "Exports");
+            Add(outbound, "clipboard", "Đơn bán", "Sales", words: "Bán hàng giao hàng",
+                here: (current is "Sales" or "Deliveries") && !query.ContainsKey("customers"));
+        }
+    }
+
+    if (dept)
+    {
+        string requests = floor || manager || admin ? "Xuất kho" : "Yêu cầu nội bộ";
+        bool requestList = current == "DepartmentRequests" && act != "Create";
+        bool reviewQueue = requestList && bool.TryParse(query["work"], out bool work) && work && query["status"] == "SUBMITTED";
+        bool ownList = requestList && bool.TryParse(query["own"], out bool own) && own;
+        if (lead)
+            Add(requests, "clipboard", "Phiếu cần tôi duyệt", "DepartmentRequests",
+                args: new { work = true, status = "SUBMITTED" }, here: reviewQueue);
+        Add(requests, "clipboard", lead ? "Yêu cầu phòng tôi" : floor ? "Cấp nội bộ" : "Yêu cầu nội bộ",
+            "DepartmentRequests", words: "Danh sách yêu cầu xuất nội bộ",
+            here: requestList && !ownList && (!lead || !reviewQueue));
+        if (Can(Access.DepartmentIssue))
+            Add(requests, "out", "Soạn theo đợt", "DepartmentBatches", words: "Xuất tự động theo đợt");
+        if (Can(Access.DepartmentCreate))
+        {
+            if (lead) Add(requests, "clipboard", "Phiếu tôi lập", "DepartmentRequests",
+                args: new { own = true }, here: ownList);
+            Add(requests, "box", "Lập yêu cầu", "DepartmentRequests", "Create");
+        }
+    }
+
+    if (warehouse)
+    {
+        if (!accountant && !buyer)
+        {
+            Add("Kiểm kê", "clipboard", "Kiểm kê kho", "Counts", here: current == "Counts");
+            if (Config.GetValue<bool>("CountShortages:Enabled"))
+                Add("Xử lý và đối soát", "clipboard", "Xử lý thiếu kiểm kê", "CountShortages", secondary: true);
+        }
+        if (accountant || !buyer || Can(Access.ReturnWrite))
+            Add("Trả hàng", "return", "Nhận hàng khách trả", "Returns", args: new { kind = "customer" },
+                words: "Khách trả hàng", here: current == "Returns" && query["kind"] != "supplier", secondary: true);
+        Add("Trả hàng", "truck", "Xuất trả nhà cung cấp", "Returns", args: new { kind = "supplier" },
+            here: current == "Returns" && query["kind"] == "supplier", secondary: true);
+    }
+
+    if (!accountant)
+    {
+        if (DispatchLog.Kinds(User, dept).Length > 0)
+            Add("Xử lý và đối soát", "clock", "Hẹn xử lý và giao lại", "Dispatch", words: "Lịch xử lý", secondary: true);
+        if (warehouse)
+        {
+            Add("Báo cáo", "grid", "Nhập xuất tồn", "Inventory", "Balance", secondary: true);
+            Add("Báo cáo", "clock", "Lịch sử biến động", "Inventory", "History", secondary: true);
+            if (InventoryController.HasLotCatalog(Db)) Add("Báo cáo", "clock", "Lô sắp hết hạn", "Inventory", "LotExpiry", secondary: true);
+            if (admin || manager) Add("Báo cáo", "grid", "Vòng quay xuất bán", "Inventory", "Turnover", secondary: true);
+            Add("Danh mục", "warehouse", "Kho hàng", "Warehouses", here: current == "Warehouses", secondary: true);
+        }
+        if (Can(Access.Audit) || Can(Access.ApproveCount))
+        {
+            Add("Xử lý và đối soát", "clipboard", "Sổ đối soát", "Books",
+                here: current == "Books" && !query.ContainsKey("report"), secondary: true);
+            if (!admin && !warehouse) Add("Báo cáo", "grid", "Báo cáo ghi sổ", "Books",
+                args: new { report = true }, here: current == "Books" && query.ContainsKey("report"), secondary: true);
+        }
+        if (sale && !floor && !Can(Access.CatalogRead))
+            Add("Danh mục", "users", "Khách hàng", "Sales", args: new { customers = true },
+                here: current == "Sales" && query.ContainsKey("customers"), secondary: true);
+        if (Can(Access.CatalogRead))
+        {
+            Add("Danh mục", "box", "Sản phẩm", "Products", here: current == "Products", secondary: true);
+            if (!sale || purchase) Add("Danh mục", "truck", "Nhà cung cấp", "Suppliers", here: current == "Suppliers", secondary: true);
+            if (!buyer) Add("Danh mục", "users", "Khách hàng", "Partners", args: new { kind = "customers" },
+                here: current == "Partners", secondary: true);
+        }
+        if (Can(Access.ManageCatalog))
+        {
+            foreach (var (kind, label) in new[] { ("categories", "Nhóm sản phẩm"), ("units", "Đơn vị tính") })
+                Add("Danh mục", "settings", label, "Lookups", args: new { kind },
+                    here: current == "Lookups" && query["kind"] == kind, secondary: true);
+        }
+        if (admin)
+        {
+            Add("Quản trị", "users", "Tài khoản", "Administration", here: current == "Administration" && act != "Roles" && act != "Role", secondary: true);
+            Add("Quản trị", "shield", "Vai trò và quyền", "Administration", "Roles", here: current == "Administration" && (act is "Roles" or "Role"), secondary: true);
+            Add("Quản trị", "settings", "Cài đặt vận hành", "Operations", secondary: true);
+        }
+    }
+    var more = links.Where(link => link.Secondary).GroupBy(link => link.Group).ToArray();
+}
+@foreach (var group in links.Where(link => !link.Secondary).GroupBy(link => link.Group))
+{
+    var first = group.First();
+    if (group.Key == "Trang chủ")
+    {
+        foreach (var item in group)
+        {
+            <a class="nav-link nav-main @(item.Here ? "active" : "")" href="@item.Href" data-keywords="@item.Words"
+               aria-current="@(item.Here ? "page" : null)"><ui-icon name="@item.Icon" /><span>@item.Name</span></a>
+        }
+    }
+    else if (group.Count() == 1)
+    {
+        <a class="nav-link nav-main @(first.Here ? "active" : "")" href="@first.Href" data-keywords="@first.Words @group.Key"
+           aria-current="@(first.Here ? "page" : null)"><ui-icon name="@first.Icon" /><span>@first.Name</span></a>
+    }
+    else
+    {
+        <details class="nav-main nav-section" open="@group.Any(link => link.Here)">
+            <summary><ui-icon name="@first.Icon" /><span>@group.Key</span><ui-icon name="chevron" /></summary>
+            @foreach (var item in group)
+            {
+                <a class="nav-link @(item.Here ? "active" : "")" href="@item.Href" data-keywords="@item.Words @group.Key"
+                   aria-current="@(item.Here ? "page" : null)"><ui-icon name="@item.Icon" /><span>@item.Name</span></a>
+            }
+        </details>
+    }
+}
+@if (more.Length > 0)
+{
+    <details class="nav-main nav-section nav-more" open="@more.SelectMany(group => group).Any(link => link.Here)">
+        <summary><ui-icon name="settings" /><span>Chức năng khác</span><ui-icon name="chevron" /></summary>
+        @foreach (var group in more)
+        {
+            <div class="nav-more-group">
+                <div class="menu-group">@group.Key</div>
+                @foreach (var item in group)
+                {
+                    <a class="nav-link @(item.Here ? "active" : "")" href="@item.Href" data-keywords="@item.Words @group.Key"
+                       aria-current="@(item.Here ? "page" : null)"><ui-icon name="@item.Icon" /><span>@item.Name</span></a>
+                }
+            </div>
+        }
+    </details>
+}

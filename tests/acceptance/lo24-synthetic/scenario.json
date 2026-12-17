@@ -1,0 +1,126 @@
+{
+  "datasetId": "LO24-SYNTHETIC-20261202-V1",
+  "classification": "SYNTHETIC_QA_ONLY",
+  "createdDate": "2026-12-02",
+  "scheduledRealStartDate": null,
+  "dateAnchor": "2026-12-02",
+  "shiftDatesToApprovedStartBeforeUse": true,
+  "pilotDaysCompleted": 0,
+  "loadIntoProduction": false,
+  "operationalPolicyApproved": false,
+  "finalBalanceStage": "expected result after all planned transactions and manager approval of the one-unit count variance",
+  "policyCandidateForSimulationOnly": {
+    "warehouseTimezone": "Asia/Ho_Chi_Minh",
+    "allocationOrder": "FEFO_THEN_FIFO",
+    "expiryWarningWithinCalendarDays": 7,
+    "quarantineAvailableForOutbound": false,
+    "expiryDatePolicy": "Simulation only: treat a lot as expired when warehouse-local date is later than expiry date; same-day handling requires PO approval before any real pilot."
+  },
+  "warehouses": [
+    {
+      "code": "SYN-WH-A",
+      "name": "Kho diễn tập A",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "locations": [
+        { "code": "SYN-A-GOOD", "area": "SYN-A-RACK", "quarantine": false },
+        { "code": "SYN-A-QA", "area": "SYN-A-QUARANTINE", "quarantine": true }
+      ]
+    },
+    {
+      "code": "SYN-WH-B",
+      "name": "Kho diễn tập B",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "locations": [
+        { "code": "SYN-B-GOOD", "area": "SYN-B-RACK", "quarantine": false }
+      ]
+    }
+  ],
+  "participants": [
+    { "code": "SYN-OP-A", "role": "warehouse_operator", "warehouses": ["SYN-WH-A"], "credentialsIncluded": false },
+    { "code": "SYN-QC-A", "role": "quality_inspector", "warehouses": ["SYN-WH-A"], "credentialsIncluded": false },
+    { "code": "SYN-COUNT-A1", "role": "counter_1", "warehouses": ["SYN-WH-A"], "credentialsIncluded": false },
+    { "code": "SYN-COUNT-A2", "role": "counter_2", "warehouses": ["SYN-WH-A"], "credentialsIncluded": false },
+    { "code": "SYN-MGR", "role": "warehouse_manager", "warehouses": ["SYN-WH-A", "SYN-WH-B"], "credentialsIncluded": false },
+    { "code": "SYN-OP-B", "role": "warehouse_operator", "warehouses": ["SYN-WH-B"], "credentialsIncluded": false },
+    { "code": "SYN-OBSERVER", "role": "read_only_observer", "warehouses": ["SYN-WH-A", "SYN-WH-B"], "credentialsIncluded": false }
+  ],
+  "products": [
+    { "code": "SYN-SKU-001", "name": "Hàng mẫu có hạn A", "unit": "EA", "lotTrackedInScenario": true, "expiryRequiredInScenario": true },
+    { "code": "SYN-SKU-002", "name": "Hàng mẫu có hạn B", "unit": "EA", "lotTrackedInScenario": true, "expiryRequiredInScenario": true },
+    { "code": "SYN-SKU-003", "name": "Hàng mẫu không hạn", "unit": "EA", "lotTrackedInScenario": true, "expiryRequiredInScenario": false }
+  ],
+  "openingLots": [
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-GOOD", "sku": "SYN-SKU-001", "lot": "SYN-L001-A", "manufactured": "2026-08-01", "expires": "2026-12-10", "quantity": 30, "condition": "good" },
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-GOOD", "sku": "SYN-SKU-001", "lot": "SYN-L001-B", "manufactured": "2026-09-01", "expires": "2027-01-20", "quantity": 20, "condition": "good" },
+    { "warehouse": "SYN-WH-B", "location": "SYN-B-GOOD", "sku": "SYN-SKU-001", "lot": "SYN-L001-A", "manufactured": "2026-08-01", "expires": "2026-12-10", "quantity": 5, "condition": "good" },
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-GOOD", "sku": "SYN-SKU-002", "lot": "SYN-L002-A", "manufactured": "2026-09-05", "expires": "2026-12-15", "quantity": 15, "condition": "good" },
+    { "warehouse": "SYN-WH-B", "location": "SYN-B-GOOD", "sku": "SYN-SKU-003", "lot": "SYN-L003-A", "manufactured": "2026-10-01", "expires": null, "quantity": 10, "condition": "good" }
+  ],
+  "days": [
+    {
+      "day": 1,
+      "date": "2026-12-03",
+      "transactions": [
+        { "id": "SYN-RCV-001", "type": "receipt", "warehouse": "SYN-WH-A", "sku": "SYN-SKU-001", "lot": "SYN-L001-C", "good": 10, "quarantine": 0, "expiry": "2027-12-31", "expected": "Receive and reconcile one good lot." },
+        { "id": "SYN-RCV-002", "type": "quality_receipt", "warehouse": "SYN-WH-A", "sku": "SYN-SKU-002", "lot": "SYN-L002-B", "good": 8, "quarantine": 2, "quarantineLocation": "SYN-A-QA", "expiry": "2027-01-31", "expected": "Good and rejected units stay separated; rejected units are not available for outbound." }
+      ],
+      "expectedReconciliation": { "goodOnHand": 98, "quarantine": 2, "inTransit": 0 }
+    },
+    {
+      "day": 2,
+      "date": "2026-12-04",
+      "transactions": [
+        { "id": "SYN-EXP-REVIEW-001", "type": "expiry_review", "warehouse": "SYN-WH-A", "sku": "SYN-SKU-001", "lot": "SYN-L001-A", "expected": "Show the lot as inside the simulation's seven-day warning window; do not change stock." },
+        { "id": "SYN-QA-REVIEW-001", "type": "quarantine_review", "warehouse": "SYN-WH-A", "sku": "SYN-SKU-002", "lot": "SYN-L002-B", "expected": "Confirm two rejected units remain quarantined; no release without an approved disposition." }
+      ],
+      "expectedReconciliation": { "goodOnHand": 98, "quarantine": 2, "inTransit": 0 }
+    },
+    {
+      "day": 3,
+      "date": "2026-12-05",
+      "transactions": [
+        { "id": "SYN-SO-001", "type": "fefo_pick", "warehouse": "SYN-WH-A", "sku": "SYN-SKU-001", "quantity": 12, "allocations": [{ "lot": "SYN-L001-A", "quantity": 12 }], "expected": "Allocate from the earliest eligible expiry and reconcile the posted quantity." }
+      ],
+      "expectedReconciliation": { "goodOnHand": 86, "quarantine": 2, "inTransit": 0 }
+    },
+    {
+      "day": 4,
+      "date": "2026-12-06",
+      "transactions": [
+        { "id": "SYN-TR-001", "type": "transfer_partial_receive", "fromWarehouse": "SYN-WH-A", "toWarehouse": "SYN-WH-B", "sku": "SYN-SKU-001", "lot": "SYN-L001-A", "shipped": 6, "received": 4, "pendingTransit": 2, "expected": "Source, destination and pending transit reconcile; 2 units remain in transit." }
+      ],
+      "expectedReconciliation": { "goodOnHand": 84, "quarantine": 2, "inTransit": 2 }
+    },
+    {
+      "day": 5,
+      "date": "2026-12-07",
+      "transactions": [
+        { "id": "SYN-COUNT-001", "type": "two_person_count", "warehouse": "SYN-WH-A", "sku": "SYN-SKU-001", "lot": "SYN-L001-B", "expectedQuantity": 20, "countedQuantity": 19, "variance": -1, "counter1": "SYN-COUNT-A1", "counter2": "SYN-COUNT-A2", "approval": "planned_only_requires_manager_approval", "expected": "Record a one-unit variance; do not adjust until the review/approval step is completed." }
+      ],
+      "expectedReconciliation": { "goodOnHand": 83, "quarantine": 2, "inTransit": 2 }
+    }
+  ],
+  "finalExpectedBalances": [
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-GOOD", "sku": "SYN-SKU-001", "lot": "SYN-L001-A", "quantity": 12, "condition": "good" },
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-GOOD", "sku": "SYN-SKU-001", "lot": "SYN-L001-B", "quantity": 19, "condition": "good" },
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-GOOD", "sku": "SYN-SKU-001", "lot": "SYN-L001-C", "quantity": 10, "condition": "good" },
+    { "warehouse": "SYN-WH-B", "location": "SYN-B-GOOD", "sku": "SYN-SKU-001", "lot": "SYN-L001-A", "quantity": 9, "condition": "good" },
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-GOOD", "sku": "SYN-SKU-002", "lot": "SYN-L002-A", "quantity": 15, "condition": "good" },
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-GOOD", "sku": "SYN-SKU-002", "lot": "SYN-L002-B", "quantity": 8, "condition": "good" },
+    { "warehouse": "SYN-WH-A", "location": "SYN-A-QA", "sku": "SYN-SKU-002", "lot": "SYN-L002-B", "quantity": 2, "condition": "quarantine" },
+    { "warehouse": "SYN-WH-B", "location": "SYN-B-GOOD", "sku": "SYN-SKU-003", "lot": "SYN-L003-A", "quantity": 10, "condition": "good" }
+  ],
+  "finalTransit": [
+    { "sku": "SYN-SKU-001", "lot": "SYN-L001-A", "fromWarehouse": "SYN-WH-A", "toWarehouse": "SYN-WH-B", "quantity": 2 }
+  ],
+  "expectedTotalControl": {
+    "openingGood": 80,
+    "receivedGood": 18,
+    "outbound": 12,
+    "approvedCountVariance": -1,
+    "endingGoodOnHand": 83,
+    "endingTransit": 2,
+    "endingQuarantine": 2
+  },
+  "executionState": "PLANNED_NOT_RUN"
+}

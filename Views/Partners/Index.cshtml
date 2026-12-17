@@ -1,0 +1,29 @@
+@using QuanLyKho.Data
+@model PartnerList
+@{ ViewData["Title"] = Model.Title; }
+<div class="page-heading"><h1>@Model.Title</h1>
+@if(Access.Can(User,Access.ManageCatalog)){<a class="btn btn-primary" asp-action="Edit" asp-route-kind="@Model.Kind">Thêm đối tác</a>}</div>
+<section class="panel">
+<form asp-action="Index" method="get" class="row g-2 align-items-end mb-3"><input type="hidden" name="kind" value="@Model.Kind">
+<div class="col-md-6"><label for="search" class="form-label">Mã hoặc tên đối tác</label><input id="search" name="search" value="@Model.Search" maxlength="150" class="form-control" type="search"></div>
+<div class="col-auto"><button class="btn btn-primary" type="submit">Tìm kiếm</button></div></form>
+<div class="table-responsive"><table class="table"><thead><tr><th>Mã</th><th>Tên</th><th>Điện thoại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+@foreach(var row in Model.Items){
+<tr><th>@row.Code</th><td>@row.Name</td><td>@row.Phone</td><td><span class="status @(row.IsActive?"status-active":"")">@(row.IsActive?"Đang hoạt động":"Ngừng hoạt động")</span></td><td>
+@if(Access.Can(User,Access.ManageCatalog)){
+<div class="row-actions"><a class="icon-button" asp-action="Edit" asp-route-kind="@Model.Kind" asp-route-id="@row.Id" aria-label="Sửa @row.Code" title="Sửa đối tác"><ui-icon name="edit" /></a>
+<form asp-action="Delete" asp-route-kind="@Model.Kind" asp-route-id="@row.Id" method="post" data-confirm="Xóa đối tác chưa được tham chiếu?"><button class="icon-button text-danger" type="submit" aria-label="Xóa @row.Code" title="Xóa đối tác"><ui-icon name="trash" /></button></form></div>
+}
+</td></tr>
+}
+</tbody></table></div>
+@if(Model.Items.Count==0){<p>Không có đối tác phù hợp.</p>}
+<nav class="d-flex gap-3 align-items-center flex-wrap" aria-label="Phân trang đối tác">
+@if(Model.Page>1){<a asp-route-kind="@Model.Kind" asp-route-search="@Model.Search" asp-route-page="@(Model.Page-1)">Trang trước</a>}
+<span>Trang @Model.Page / @Model.PageCount</span>
+@if(Model.Page<Model.PageCount){<a asp-route-kind="@Model.Kind" asp-route-search="@Model.Search" asp-route-page="@(Model.Page+1)">Trang sau</a>}
+</nav></section>
+
+
+
+

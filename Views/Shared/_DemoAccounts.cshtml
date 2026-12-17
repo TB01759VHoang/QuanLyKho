@@ -1,0 +1,40 @@
+@if(User.Identity?.IsAuthenticated!=true){
+<button class="btn btn-primary demo-login-trigger" type="button" data-demo-open title="Đăng nhập nhanh và đổi tài khoản" aria-haspopup="dialog" aria-controls="demo-accounts-dialog">
+    <ui-icon name="users" /><span class="demo-trigger-label">Đăng nhập nhanh</span><span class="demo-trigger-tag" aria-hidden="true">Demo</span>
+</button>
+}
+<dialog class="demo-accounts-dialog" id="demo-accounts-dialog" aria-labelledby="demo-accounts-title" aria-describedby="demo-accounts-description" data-accounts-url="@Url.Action("Index", "DemoAccounts")">
+    <header class="demo-picker-header">
+        <div><span class="demo-eyebrow">KHÔNG GIAN DEMO</span><h2 id="demo-accounts-title">Chọn tài khoản trải nghiệm</h2>
+        <p id="demo-accounts-description">Xem vai trò, chức năng rồi đăng nhập bằng một nút.</p></div>
+        <button type="button" class="icon-button" data-demo-close aria-label="Đóng đăng nhập nhanh"><span aria-hidden="true">×</span></button>
+    </header>
+    <p class="demo-picker-status" data-demo-status role="status" aria-live="polite">Đang tải tài khoản…</p>
+    <div class="demo-picker-error" data-demo-error role="alert" hidden><p>Không tải được tài khoản. Vui lòng thử lại.</p><button type="button" class="btn btn-outline-primary" data-demo-retry>Thử lại</button></div>
+    <div class="demo-picker-body" data-demo-body hidden>
+        <section class="demo-picker-list" id="demo-list-panel" aria-labelledby="demo-list-title">
+            <div class="demo-list-heading"><h3 id="demo-list-title">Tài khoản</h3><span data-demo-count></span></div>
+            <label class="visually-hidden" for="demo-account-search">Tìm tài khoản, vai trò hoặc phòng ban</label>
+            <div class="demo-search"><ui-icon name="search" /><input id="demo-account-search" type="search" placeholder="Tìm tên, vai trò, phòng ban…" autocomplete="off"></div>
+            <ul class="demo-account-list" data-demo-list aria-label="Danh sách tài khoản"></ul>
+            <p class="demo-empty" data-demo-empty hidden>Không có tài khoản phù hợp.</p>
+        </section>
+        <section class="demo-account-detail" data-demo-detail aria-labelledby="demo-selected-name" hidden>
+            <div class="demo-mobile-toolbar"><button type="button" class="btn btn-link" data-demo-back aria-controls="demo-list-panel"><ui-icon name="chevron" /><span>Đổi tài khoản</span></button><span>Vai trò &amp; chức năng</span></div>
+            <div class="demo-detail-scroll">
+                <div class="demo-selected-heading"><span class="demo-avatar" data-demo-avatar aria-hidden="true"></span><div><h3 id="demo-selected-name" data-demo-name tabindex="-1"></h3><p data-demo-username></p></div></div>
+                <div class="demo-role-tags" data-demo-roles aria-label="Vai trò được phân công"></div>
+                <dl class="demo-account-scope"><div><dt>Phòng ban</dt><dd data-demo-department></dd></div><div><dt>Phạm vi kho</dt><dd data-demo-warehouses></dd></div></dl>
+                <h4>Chức năng có thể sử dụng</h4><ul class="demo-function-list" data-demo-functions></ul>
+                <div class="demo-scope-notes" data-demo-notes></div>
+            </div>
+            <form asp-controller="DemoAccounts" asp-action="Login" method="post" class="demo-login-form" data-demo-form>
+                <input type="hidden" name="userId" data-demo-user-id>
+                <p class="demo-unavailable" data-demo-unavailable role="status" hidden></p>
+                <button type="submit" class="btn btn-primary w-100" data-demo-login disabled><span data-demo-login-label>Chọn tài khoản</span><ui-icon name="arrow" /></button>
+                <small>Tài khoản demo · Không cần nhập mật khẩu</small>
+            </form>
+        </section>
+        <p class="demo-detail-placeholder" data-demo-placeholder>Chọn một tài khoản để xem chức năng.</p>
+    </div>
+</dialog>

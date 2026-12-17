@@ -1,0 +1,86 @@
+@model AccountForm
+@{ViewData["Title"]=Model.Id==0?"Thêm tài khoản":"Sửa tài khoản";}
+<h1>@ViewData["Title"]</h1>
+@if(Model.LastAdmin){<p class="alert alert-warning">Đây là tài khoản quản trị hoạt động cuối cùng. Cấp vai trò Admin cho người thay trước khi khóa hoặc bỏ quyền.</p>}
+@if(Model.Reviews.Length>0){
+<p class="alert alert-info">Chờ duyệt · @string.Join(", ",Model.Reviews). Trước khi thu quyền người duyệt cuối cùng, hãy <a asp-controller="DepartmentRequests" asp-action="Departments">phân công người thay</a> hoặc bố trí ca duyệt tại kho.</p>}
+<form asp-action="Account" asp-route-id="@Model.Id" method="post" class="panel">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="row g-3">
+<div class="col-md-6"><label asp-for="UserName" class="form-label"></label><input asp-for="UserName" class="form-control" required maxlength="50"><span asp-validation-for="UserName" class="text-danger"></span></div>
+<div class="col-md-6"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" autocomplete="new-password" minlength="12" maxlength="256"><span asp-validation-for="Password" class="text-danger"></span><p class="form-text">Tối thiểu 12 ký tự. Khi sửa, để trống để giữ mật khẩu hiện tại.</p></div>
+<div class="col-md-4"><label asp-for="EmployeeCode" class="form-label"></label><input asp-for="EmployeeCode" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code><span asp-validation-for="EmployeeCode" class="text-danger"></span></div>
+<div class="col-md-8"><label asp-for="FullName" class="form-label"></label><input asp-for="FullName" class="form-control" required maxlength="120"><span asp-validation-for="FullName" class="text-danger"></span></div>
+<div class="col-md-6"><label asp-for="DepartmentId" class="form-label"></label><select asp-for="DepartmentId" asp-items="Model.Departments" class="form-select"><option value="">Chưa phân công phòng ban</option></select><span asp-validation-for="DepartmentId" class="text-danger"></span><p class="form-text">Tài khoản phòng ban và trưởng phòng cần được gắn đúng phòng ban. Nên tạo tài khoản riêng cho từng người để truy được lịch sử duyệt.</p></div>
+<div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input"><label asp-for="IsActive" class="form-check-label"></label></div>
+</div>
+<div class="form-check mt-3"><input asp-for="EmployeeIsActive" class="form-check-input"><label asp-for="EmployeeIsActive" class="form-check-label"></label></div>
+<fieldset class="mt-4"><legend class="h5">Vai trò</legend>
+@foreach(var role in Model.Roles){
+<div class="form-check"><input class="form-check-input" type="checkbox" name="RoleIds" value="@role.Value" id="role-@role.Value" checked="@Model.RoleIds.Contains(int.Parse(role.Value))"><label for="role-@role.Value" class="form-check-label">@role.Text</label></div>
+}
+</fieldset>
+<fieldset class="mt-4"><legend class="h5">Kho được phân công</legend><p>Vai trò Admin được truy cập tất cả kho. Các vai trò còn lại cần phân công kho để thao tác.</p>
+@foreach(var warehouse in Model.Warehouses){
+<div class="form-check"><input class="form-check-input" type="checkbox" name="WarehouseIds" value="@warehouse.Value" id="warehouse-@warehouse.Value" checked="@Model.WarehouseIds.Contains(int.Parse(warehouse.Value))"><label for="warehouse-@warehouse.Value" class="form-check-label">@warehouse.Text</label></div>
+}
+</fieldset>
+@if(Model.EffectiveRoles.Contains(Access.DepartmentApprove)&&Model.EffectiveRoles.Contains(Access.DepartmentCreate)){
+    <p class="alert alert-info mt-3">Tài khoản vừa lập vừa duyệt yêu cầu. Người lập vẫn cần người khác duyệt phiếu của mình.</p>
+}
+@if(Model.Roles.Any(r=>r.Text==Access.Admin&&Model.RoleIds.Contains(int.Parse(r.Value)))){
+    <p class="alert alert-info">Quản trị viên có quyền trên tất cả kho. Các quy tắc duyệt độc lập vẫn áp dụng.</p>
+}else if(Model.EffectiveRoles.Length>0){
+    var scope=Model.Warehouses.Where(w=>Model.WarehouseIds.Contains(int.Parse(w.Value))).ToArray();
+    <details class="mt-3"><summary>Quyền hợp nhất theo kho đã lưu</summary>
+    @if(scope.Length==0){<p>Chưa có quyền theo kho thường trực. Quyền phòng ban và chuyến được phân công được xét riêng.</p>}
+    @foreach(var wh in scope){
+        <h3 class="h6 mt-3">@wh.Text</h3>
+        <ul>@foreach(var code in Model.EffectiveRoles.Where(c=>c!=Access.Drive&&c!=Access.DepartmentApprove&&c!=Access.DepartmentCreate&&c!=Access.DepartmentRead)){
+        <li>@PermissionLabels.All.GetValueOrDefault(code,code)</li>}</ul>}
+    @foreach(var code in Model.EffectiveRoles.Where(c=>c==Access.Drive||c==Access.DepartmentApprove||c==Access.DepartmentCreate||c==Access.DepartmentRead)){
+        <p>@PermissionLabels.All.GetValueOrDefault(code,code)</p>}
+    @if(Model.EffectiveRoles.Contains(Access.ApprovePurchase)&&Model.EffectiveRoles.Contains(Access.PurchaseWrite)){
+        <p>Kiêm nhiệm mua và duyệt. Đơn do chính tài khoản lập phải chuyển người khác duyệt.</p>}
+    </details>
+}
+@if(Model.Outstanding.Length>0){
+    <h2 class="h5 mt-3">Bàn giao @Model.Outstanding.Length yêu cầu nội bộ</h2>
+    <p>@string.Join(", ",Model.Outstanding)</p>
+    <label class="d-block">Người nhận việc khi chuyển phòng, ngừng hoạt động hoặc bỏ quyền lập phiếu
+    <select asp-for="SuccessorId" class="form-select"><option value="">Chọn người cùng phòng hiện tại</option>
+    @foreach(var item in Model.Successors){<option value="@item.UserId">@item.UserName · @item.DepartmentName</option>}</select></label>
+    <span asp-validation-for="SuccessorId" class="text-danger"></span>
+}
+<button class="btn btn-primary mt-4" type="submit"><ui-icon name="save" />Lưu tài khoản</button>
+</form>
+@if(Model.Id>0&&Model.EffectiveRoles.Contains(Access.DepartmentIssue)){
+<section class="panel my-3"><h2 class="h5">Hỗ trợ cấp nội bộ tại kho khác</h2>
+<p>Quyền tạm thời chỉ áp dụng khi soạn và cấp nội bộ. Thời gian theo giờ Việt Nam.</p>
+<form asp-action="Assist" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+<label class="col-md">Kho hỗ trợ<select class="form-select" name="warehouseId" asp-items="Model.Warehouses.Where(w=>!Model.WarehouseIds.Contains(int.Parse(w.Value)))" required></select></label>
+<label class="col-md">Bắt đầu<input type="datetime-local" name="starts" class="form-control" required></label>
+<label class="col-md">Kết thúc<input type="datetime-local" name="ends" class="form-control" required></label>
+<label class="col-md">Lý do<input class="form-control" name="reason" required maxlength="250"></label>
+<div class="col-md-auto"><button class="btn btn-outline-primary">Phân công</button></div></form>
+@foreach(var shift in Model.Helpers){
+<form asp-action="Assist" asp-route-id="@Model.Id" method="post" class="mt-2">@shift.WarehouseName · Đến @WarehouseTime.Format(shift.EndsAt) · @shift.Reason
+<button class="btn btn-outline-danger" name="revoke" value="@shift.ShiftId">Thu hồi</button></form>}
+</section>}
+@if(Model.ShiftEligible||Model.Shifts.Length>0){
+<section class="panel mt-3"><h2 class="h4">Trực duyệt yêu cầu nội bộ tại kho khác</h2>
+<p>Chỉ cấp quyền xét phiếu đã qua trưởng phòng trong ca trực. Không cấp quyền xuất hàng tại kho đó.</p>
+@if(Model.ShiftEligible){
+<form asp-action="Shift" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+<label class="col-md-4">Kho<select name="warehouseId" asp-items="Model.Warehouses" class="form-select"></select></label>
+<label class="col-md-2">Số giờ<input type="number" name="hours" value="8" min="1" max="168" required class="form-control"></label>
+<label class="col-md-4">Lý do<input name="reason" required maxlength="300" class="form-control"></label>
+<div class="col-md-2"><button class="btn btn-outline-primary">Giao ca</button></div></form>
+}
+@foreach(var shift in Model.Shifts){
+<form asp-action="Shift" asp-route-id="@Model.Id" method="post" class="my-2">@shift.WarehouseName · @WarehouseTime.Format(shift.EndsAt) · @shift.Reason
+<button class="btn btn-outline-danger" name="revoke" value="@shift.ShiftId">Thu hồi</button></form>
+}</section>}
+
+
+

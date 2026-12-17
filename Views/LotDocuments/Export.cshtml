@@ -1,0 +1,26 @@
+@model LotExportPage
+@{ViewData["Title"]="Danh sách lấy hàng theo lô";var preview=Model.Preview;}
+<a asp-controller="Exports" asp-action="Details" asp-route-id="@Model.Id">Về phiếu xuất</a>
+<h1 class="mt-3">Danh sách lấy hàng theo lô</h1>
+@await Html.PartialAsync("_Notice")
+<p>Ngày kho @preview.Plan.WarehouseDate.ToString("yyyy-MM-dd") · bản phân bổ @preview.Revision. Thứ tự FEFO/FIFO tính theo chính sách kho và phần giữ còn phải bảo vệ.</p>
+@if(preview.Plan.RequiresSourceReallocation)
+{<div class="alert alert-warning" role="alert">Ô nguồn trên phiếu xuất chưa khớp thứ tự lấy hàng. Sửa các dòng nguồn tại phiếu xuất gốc theo danh sách dưới đây, rồi mở lại trang này để tính lại.</div>}
+<section class="panel"><div class="table-responsive"><table class="table"><thead><tr><th scope="col">Thứ tự</th><th scope="col">Sản phẩm</th><th scope="col">Ô lấy hàng</th><th scope="col">Lô</th><th scope="col">Số lượng cơ sở</th></tr></thead><tbody>
+@foreach(var row in preview.Plan.SuggestedPicks.Select((pick,index)=>new{Pick=pick,Index=index+1}))
+{var pick=row.Pick;<tr><td>@row.Index</td><td>@Model.Products.GetValueOrDefault(pick.ProductId)</td><td>@Model.Locations.GetValueOrDefault(pick.LocationId)</td><td>@Model.Lots.GetValueOrDefault(pick.LotId)</td><td>@pick.Quantity.ToString("0.##")</td></tr>}
+</tbody></table></div></section>
+@if(!preview.Plan.RequiresSourceReallocation)
+{
+<form asp-action="SaveExport" asp-route-id="@Model.Id" method="post" class="mt-3">
+<input type="hidden" name="RequestId" value="@Guid.NewGuid()">
+<input type="hidden" name="ExpectedRevision" value="@preview.Revision">
+<input type="hidden" name="SourceVersion" value="@preview.SourceVersion">
+<input type="hidden" name="PolicyVersion" value="@preview.PolicyVersion">
+<input type="hidden" name="WarehouseDate" value="@preview.Plan.WarehouseDate.ToString("yyyy-MM-dd")">
+<p>Lưu phân bổ chưa trừ tồn. Khi ghi sổ, hệ thống kiểm lại tồn, hạn, thứ tự lấy hàng và phần giữ.</p>
+<button type="submit" class="btn btn-primary"><ui-icon name="save" />Lưu phân bổ xuất</button>
+</form>
+}
+<button type="button" class="btn btn-outline-primary mt-3" data-lot-print>In danh sách lấy hàng</button>
+@section Scripts{<script src="~/js/lot-print.js" asp-append-version="true"></script>}

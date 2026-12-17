@@ -1,0 +1,46 @@
+@model DepartmentRequestForm
+@{bool editing=ViewData["Editing"] is true;ViewData["Title"]=editing?"Chỉnh sửa yêu cầu xuất nội bộ":"Lập yêu cầu xuất nội bộ";}
+<a class="d-sm-none" asp-action="Index">Về danh sách yêu cầu</a>
+<h1>@ViewData["Title"]</h1><p>Chọn hàng và kho cấp. Khi gửi, trưởng phòng sẽ nhận phiếu để duyệt.</p>
+@if(ViewData["Copy"] is true){<p>Kiểm tra lại các dòng sao chép trước khi lưu thành nháp mới.</p>}
+@foreach(var warning in Model.CopyWarnings){<p class="alert alert-warning">@warning</p>}
+<form asp-action="@(editing?"Edit":"Create")" asp-route-id="@(editing?ViewContext.RouteData.Values["id"]:null)" method="post" class="panel" data-department-request-form data-shortage-url="@Url.Action("CheckShortages")"><div asp-validation-summary="All" class="text-danger" role="alert"></div>
+@if(editing){<input asp-for="Version" type="hidden">}else{<input asp-for="Attempt" type="hidden">}
+@if(Model.Review.Length>0){
+    <div class="alert alert-warning"><strong>@Model.Review[0].Note</strong>
+    <p class="mb-0">Sửa từng nội dung được đánh dấu. Nếu giữ nguyên hoặc xin vượt số đề nghị, hãy giải trình bên dưới.</p>
+    @foreach(var item in Model.Review.Where(x=>x.Targeted)){
+        <p class="mb-0">@item.Product · Trước @InputNumbers.Display(item.Quantity) @item.Unit
+        @if(item.Suggested!=null){<strong> · Đề nghị @item.Suggested.Value.ToString("0") @item.Unit</strong>} @item.Instruction</p>
+    }</div>
+}
+@if(Model.ExcludesTracked){<p role="status" class="alert alert-warning">Sản phẩm theo lô chưa hỗ trợ cấp nội bộ. Danh sách chỉ gồm sản phẩm có thể yêu cầu.</p>}
+<div class="request-pick">
+<label for="find-item" class="form-label">Tìm theo mã hoặc tên sản phẩm</label>
+<input id="find-item" type="search" class="form-control" autocomplete="off" placeholder="Ví dụ bút bi, giấy A4…" aria-controls="request-lines">
+<span class="form-text" id="find-result" role="status"></span>
+<div class="table-responsive my-2"><table class="table"><thead><tr><th>Sản phẩm</th><th>Đơn vị tính</th><th>Số lượng yêu cầu</th></tr></thead><tbody id="request-lines">
+@for(int i=0;i<Model.Lines.Count;i++){<tr><td><label for="product-@i" class="visually-hidden">Sản phẩm dòng @(i+1)</label><select id="product-@i" asp-for="Lines[i].ProductId" class="form-select"><option value="0">Chọn sản phẩm</option>@foreach(var product in Model.Products){<option value="@product.Value" data-unit="@Model.ProductUnits.GetValueOrDefault(int.Parse(product.Value!))" data-conversion="@Model.Conversions.GetValueOrDefault(int.Parse(product.Value!))">@product.Text</option>}</select></td>
+<td><span data-request-unit>@Model.ProductUnits.GetValueOrDefault(Model.Lines[i].ProductId,"—")</span></td>
+<td>@{var old=Model.Review.FirstOrDefault(x=>x.ProductId==Model.Lines[i].ProductId);}
+@if(old!=null){<small class="d-block" data-original="@old.ProductId">Cũ @InputNumbers.Display(old.Quantity) @old.Unit @if(old.Suggested.HasValue){<strong> · Đề nghị @old.Suggested.Value.ToString("0") @old.Unit</strong>} @old.Instruction</small>}
+<label for="qty-@i" class="visually-hidden">Số lượng dòng @(i+1)</label><input id="qty-@i" name="Lines[@i].Quantity" value="@Model.Lines[i].Quantity" type="number" min="0" step="1" class="form-control" aria-describedby="shortage-@i"><span id="shortage-@i" data-request-shortage role="status" class="text-danger d-block"></span></td></tr>}
+</tbody></table></div>
+<button type="button" class="btn btn-outline-secondary mb-3" id="add-request-line">Thêm dòng</button>
+</div>
+<div class="row g-2 align-items-start"><div class="col-md-6"><label asp-for="WarehouseId" class="form-label"></label><select asp-for="WarehouseId" asp-items="Model.Warehouses" class="form-select"><option value="">Chọn kho cấp</option></select><span asp-validation-for="WarehouseId" class="text-danger"></span></div>
+<div class="col-md-6"><label asp-for="Purpose" class="form-label"></label><textarea asp-for="Purpose" class="form-control" rows="2" maxlength="500" required></textarea><span asp-validation-for="Purpose" class="text-danger"></span></div></div>
+<p data-request-check-status role="status" aria-live="polite" class="form-text"></p>
+@if(editing){<div class="mb-3"><label asp-for="Explanation" class="form-label"></label><textarea asp-for="Explanation" class="form-control" maxlength="450"></textarea></div>}
+<details class="request-options my-3" open="@(Model.NeededOn.HasValue||Model.WholeOnly||Model.AllowAlternative||!string.IsNullOrWhiteSpace(Model.Impact)||!ViewData.ModelState.IsValid)">
+<summary>Ngày cần và tùy chọn nhận hàng</summary>
+<div class="row g-2 align-items-end mt-2">
+<label class="col-md-3">Ngày cần<input type="date" asp-for="NeededOn" min="@WarehouseTime.Today.ToString("yyyy-MM-dd")" class="form-control"></label>
+<label class="col-md">Ảnh hưởng nếu giao chậm<input asp-for="Impact" class="form-control" maxlength="250"></label>
+<div class="col-md-4"><label class="d-block"><input asp-for="WholeOnly"> Chỉ nhận khi đủ cả phiếu</label>
+<label><input asp-for="AllowAlternative"> Có thể đề xuất mã thay thế</label></div>
+</div>
+<p class="form-text">Mặc định có thể nhận từng phần. Kho sẽ kiểm tra lại khi cấp hàng.</p>
+</details>
+<div class="request-save d-flex gap-2 flex-wrap"><button name="intent" value="draft" class="btn btn-outline-primary" type="submit"><ui-icon name="save" />Lưu nháp</button>@if(ViewData["Copy"] is not true){<button name="intent" value="submit" class="btn btn-primary" type="submit">Gửi trưởng phòng duyệt</button>}<a class="btn btn-link" asp-action="Index">Quay lại</a></div></form>
+@section Scripts{<script src="~/js/department-requests.js" asp-append-version="true"></script>}

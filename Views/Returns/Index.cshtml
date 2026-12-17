@@ -1,0 +1,40 @@
+@using QuanLyKho.Data
+@using QuanLyKho.Controllers
+@model ReturnsListPage
+@{var work=ViewData["ReturnWork"] as ReturnWork[];}
+@{ViewData["Title"]=Model.Kind=="customer"?"Nhận hàng khách trả":"Xuất trả nhà cung cấp";}
+<h1>@ViewData["Title"]</h1>
+@if(Access.Can(User,Access.ReturnWrite)){
+<form asp-action="Index" method="get" class="d-flex flex-wrap align-items-end gap-2 mb-4">
+    <input type="hidden" name="kind" value="@Model.Kind" /><input type="hidden" name="warehouseId" value="@Model.Filter.WarehouseId" />
+    <div><label class="form-label" for="source-code">Tìm mã phiếu gốc</label>
+    <input type="search" class="form-control" id="source-code" name="sourceCode" value="@ViewData["SourceCode"]" maxlength="100" /></div>
+    <button type="submit" class="btn btn-outline-primary">Tìm trong phiếu đã chốt</button>
+</form>
+<form asp-action="Create" method="get" class="panel mb-3 mx-0 row g-3 align-items-end">
+<input name="kind" value="@Model.Kind" type="hidden">
+<div class="col-md-8"><label for="source" class="form-label">Phiếu gốc đã chốt (tối đa 50 kết quả mới nhất)</label><select name="sourceId" id="source" class="form-select" required><option value="">Chọn chứng từ nguồn</option>@foreach(var source in Model.Sources){<option value="@source.Id">@source.Code</option>}</select></div>
+<div class="col-md-4"><button class="btn btn-primary" type="submit">Lập phiếu trả</button></div></form>
+}
+<section class="panel">
+<partial name="_ListFilters" model="Model.Filter" /><div class="table-responsive"><table class="table"><thead><tr><th>Mã trả</th><th>Kho</th><th>Ngày (VN)</th><th>Trạng thái</th>@if(work!=null){<th>Hoàn tiền và đổi hàng</th>}<th class="detail-column">Chi tiết</th></tr></thead><tbody>
+@foreach(var row in Model.Items){<tr><th>@row.Code</th><td>@row.Warehouse</td><td>@WarehouseTime.Local(row.Date).ToString("dd/MM/yyyy")</td><td>@if(row.Status=="COMPLETED"){<span>@(Model.Kind=="customer"?"Đã nhập hàng trả":"Đã xuất trả")</span>}else{<status-badge value="@row.Status" />}</td>@if(work!=null){
+var lines=work.Where(x=>x.DocumentId==row.Id).ToArray();
+<td>
+@if(lines.Length==0){<span>—</span>}
+else{
+    @if(lines.Any(x=>x.RefundOpen>0)){<div>@(Model.Kind=="customer"?"Chờ hoàn cho khách":"Chờ nhận tiền")</div>}
+    @if(lines.Any(x=>x.ExchangeOpen>0)){<div>@(Model.Kind=="customer"?"Chờ chốt xuất bù":"Chờ nhập bù")</div>}
+    @if(lines.Any(x=>x.Remaining>0)){<div>Chưa có phương án</div>}
+    @if(lines.All(x=>x.RefundOpen+x.ExchangeOpen+x.Remaining==0)){<strong>Đã xử lý</strong>}
+    @if(lines.Any(x=>x.Damaged&&x.Linked<x.Quantity)){<div>Hàng lỗi chưa liên kết đủ</div>}
+    else if(lines.Any(x=>x.Linked>0)){<div>Đã liên kết hàng lỗi</div>}
+}
+</td>
+}<td><a asp-action="Details" asp-route-kind="@Model.Kind" asp-route-id="@row.Id" class="compact-action eye detail-link" aria-label="Xem chi tiết @row.Code" title="Xem chi tiết @row.Code"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></td></tr>}
+</tbody></table></div>@if(Model.Items.Count==0){<p>Chưa có phiếu trả.</p>}<partial name="_ListPagination" model="Model.Filter" /></section>
+
+
+
+
+

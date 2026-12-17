@@ -1,0 +1,4 @@
+@model IReadOnlyList<CountShortageDisplayLine>
+<div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Ô</th><th>Tồn lúc chụp</th><th>Số báo ban đầu</th><th>Số đã xác minh</th><th>Chênh lệch thiếu</th></tr></thead><tbody>
+@foreach(var line in Model){<tr><th>@line.Product</th><td>@line.Location</td><td>@line.SystemQuantity.ToString("0.##")</td><td>@(line.ReportedQuantity?.ToString("0.##")??"Chưa đếm")</td><td>@(line.ConfirmedQuantity?.ToString("0.##")??"Chưa đếm")</td><td>@(line.ConfirmedQuantity is decimal actual?Math.Max(0,line.SystemQuantity-actual).ToString("0.##"):"Chưa xác định")</td></tr>}
+</tbody></table></div>

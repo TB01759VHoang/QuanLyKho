@@ -1,0 +1,9 @@
+﻿@model IReadOnlyList<TransactionUnitChoice>
+<template id="order-unit-options">
+@foreach(var unit in Model){
+    <option value="@unit.UnitId" data-product="@unit.ProductId" data-unit-label="@unit.Label"
+            data-factor="@unit.Factor.ToString("0.####",System.Globalization.CultureInfo.InvariantCulture)"
+            data-unit-price="@unit.ListPrice?.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)">@unit.Label · × @unit.Factor.ToString("0.####")</option>
+}
+</template>
+

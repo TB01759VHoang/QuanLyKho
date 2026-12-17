@@ -1,0 +1,37 @@
+@model TransferDetails
+<link rel="stylesheet" href="~/css/lot-receive.css" asp-append-version="true">
+<details class="panel mb-3 lot-receive" data-lot-receive data-transfer-id="@Model.Transfer.TransferId"
+         data-api="@Url.Action("Preview","TransferLotReceive",new{id=Model.Transfer.TransferId})">
+    <summary class="h4">Nhận từng lô — thử nghiệm</summary>
+    <p class="text-muted mt-3">Ghi số thực nhận theo đúng lô đã xuất. Lượng dưới đây là đơn vị cơ sở; ghi chú bắt buộc khi còn hàng trên đường hoặc xác nhận mất.</p>
+    <div data-lot-error role="alert" tabindex="-1" class="alert alert-danger" hidden></div>
+    <p data-lot-status role="status" aria-live="polite">Chưa tải tiến độ lô.</p>
+    <button type="button" class="btn btn-outline-primary mb-3" data-lot-load>Tải tiến độ lô</button>
+    <div data-lot-editor hidden>
+        <p data-lot-clock class="text-muted"></p>
+        <p id="lot-amount-help" class="text-muted">Nhập số nguyên không âm, không dùng dấu thập phân hoặc dấu phân cách hàng nghìn.</p>
+        <div data-lot-rows></div>
+        <label class="form-label" for="lot-receive-note">Ghi chú đối chiếu theo lô</label>
+        <textarea id="lot-receive-note" data-lot-note class="form-control mb-3" maxlength="250" rows="3" aria-describedby="lot-note-help"></textarea>
+        <p id="lot-note-help" class="text-muted">Tối đa 250 ký tự. Nêu lý do khi nhận thiếu hoặc xác nhận mất.</p>
+        <button type="button" class="btn btn-primary" data-lot-save><ui-icon name="save" />Lưu nháp đợt nhận</button>
+    </div>
+    <section data-lot-intent class="border rounded p-3 mt-3" hidden aria-label="Yêu cầu nhận đã khóa">
+        <h2 class="h5">Yêu cầu nhận đã khóa</h2>
+        <p>Mã yêu cầu: <strong data-lot-request class="lot-identity"></strong></p>
+        <ul data-lot-summary></ul>
+        <p class="text-muted">Lưu nháp chưa làm tăng tồn. Chỉ ghi sổ sau khi đối chiếu nội dung trên và kết quả đọc lại mã yêu cầu.</p>
+        <button type="button" class="btn btn-primary" data-lot-post disabled>Xác nhận ghi sổ đợt nhận</button>
+    </section>
+    <section class="border-top pt-3 mt-3" aria-labelledby="lot-recovery-title">
+        <h2 class="h5" id="lot-recovery-title">Kiểm tra khi chưa rõ kết quả</h2>
+        <label class="form-label" for="lot-recovery-request">Mã yêu cầu cần kiểm tra</label>
+        <input id="lot-recovery-request" data-lot-recovery class="form-control mb-2 lot-identity" type="text" maxlength="36" spellcheck="false" autocomplete="off">
+        <button type="button" class="btn btn-outline-primary" data-lot-check>Đọc lại trạng thái</button>
+        <p class="text-muted mt-2">Giữ cùng mã và nội dung khi mất kết nối. Nếu đã đóng trang hoặc mất nội dung gốc, chỉ kiểm tra trạng thái rồi đối soát; không dựng lại yêu cầu từ tồn hiện tại.</p>
+    </section>
+    <a asp-controller="Transfers" asp-action="Details" asp-route-id="@Model.Transfer.TransferId" class="d-inline-block mt-3">Xem phiếu và biên bản mới nhất</a>
+    <script type="application/json" data-lot-labels>@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Lines.Select(x=>new{id=x.Id,product=x.Product,to=x.To})))</script>
+    <noscript><p role="alert">Cần bật JavaScript để nhận nhiều lô. Chưa gửi hoặc ghi sổ yêu cầu nhận lô nào.</p></noscript>
+</details>
+<script type="module" src="~/js/lot-receive.js" asp-append-version="true"></script>

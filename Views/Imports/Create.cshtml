@@ -1,0 +1,33 @@
+@model CreateImportForm
+@{ ViewData["Title"] = Model.EditId == 0 ? "Lập phiếu nhập" : "Sửa phiếu nhập"; }
+<div class="stock-document">
+<div class="page-heading stock-document-heading">
+<div><h1>@ViewData["Title"]</h1><p class="page-description">Đơn mua <span class="code">@Model.OrderCode</span></p></div>
+<a asp-controller="Purchases" asp-action="Details" asp-route-id="@Model.OrderId" class="btn btn-outline-secondary">Về đơn mua</a>
+</div>
+<form asp-action="@(Model.EditId==0 ? "Create" : "Edit")" asp-route-id="@(Model.EditId==0 ? (int?)null : Model.EditId)" asp-route-orderId="@Model.OrderId" method="post" class="panel stock-document-form">
+<input asp-for="Version" type="hidden">
+@if(Model.EditId==0){
+<div class="row g-2 mb-3"><label class="col-md">Vận đơn hoặc phiếu giao của nhà cung cấp<input class="form-control" asp-for="Waybill" maxlength="80"></label>
+<label class="col-md">Lý do dùng lại chứng từ khi tách chuyến<input class="form-control" asp-for="SplitReason" maxlength="300"></label></div>
+@if(ViewData["Duplicates"] is ValueTuple<int,bool,bool>[] prior){
+@foreach(var match in prior){
+<p class="alert alert-warning"><a asp-action="Details" asp-route-id="@match.Item1">Đối chiếu phiếu nhập trước #@match.Item1</a> · @(match.Item2?"Cùng ngày":"Khác ngày") · @(match.Item3?"Trùng mã hàng và số lượng":"Khác mã hàng hoặc số lượng")</p>}}}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="stock-document-reference"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code></div>
+<div class="stock-document-section-heading"><h2 id="receipt-lines-title">Hàng nhận theo đơn</h2><p id="receipt-lines-help">Nhập 0 và để trống vị trí cho dòng chưa nhận.</p></div>
+<div class="table-responsive"><table class="table stock-document-lines" aria-labelledby="receipt-lines-title" aria-describedby="receipt-lines-help"><thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="stock-quantity">Còn lại</th><th scope="col">Số nhận</th><th scope="col">Vị trí nhận</th></tr></thead><tbody>
+@for(int i=0; i<Model.OrderLines.Count; i++) {
+var original=Model.OrderLines[i];
+<tr><th scope="row">@original.Product @if(original.ReceivingUnit is not null){<small class="text-muted">· @original.ReceivingUnit</small>}<input asp-for="Lines[i].OrderDetailId" type="hidden"></th><td class="stock-quantity">@OrderUnits.DisplayQuantity(original.Remaining,original.ReceivingFactor).ToString("0.##")</td>
+<td><input asp-for="Lines[i].Quantity" class="form-control" type="number" min="0" step="1" aria-label="Số nhận dòng @(i+1)"><span asp-validation-for="Lines[i].Quantity" class="text-danger"></span></td>
+<td><select asp-for="Lines[i].LocationId" asp-items="Model.Locations" class="form-select" aria-label="Vị trí dòng @(i+1)"><option value="0">Chưa chọn vị trí</option></select><span asp-validation-for="Lines[i].LocationId" class="text-danger"></span></td></tr>
+}
+</tbody></table></div>
+<div class="stock-document-actions"><button type="submit" class="btn btn-primary"><ui-icon name="save" />Lưu phiếu chờ kiểm</button></div>
+</form>
+</div>
+
+
+
+

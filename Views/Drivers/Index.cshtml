@@ -1,0 +1,28 @@
+@model QuanLyKho.Controllers.DriverStop[]
+@{ViewData["Title"]="Chuyến của tôi";}
+<h1>Chuyến của tôi</h1>
+<div class="chart-grid">
+<partial name="_WorkChart" model="QuanLyKho.Controllers.DriversController.TripChart(Model)" />
+@if(Model.Length>0){
+    var parcels=new WorkChart("driver-parcels","Số kiện theo chuyến","Chọn mã chuyến để ghi nhận kết quả.",
+        Model.Select(d=>new WorkValue(d.DeliveryCode,d.Parcels,"#trip-"+d.AssignmentId)).ToArray());
+    <partial name="_WorkChart" model="parcels" />
+}
+</div>
+@if(Model.Length==0){<p>Không có chuyến đang giao được phân cho bạn.</p>}
+@foreach(var d in Model){
+<section class="panel my-3" id="trip-@d.AssignmentId">
+<h2 class="h5">@d.DeliveryCode · @d.Parcels kiện</h2>
+@if(d.PlannedUtc is DateTime planned){<p>Hẹn nhận @(WarehouseTime.Local(planned).TimeOfDay==TimeSpan.Zero?WarehouseTime.Day(planned).ToString("dd/MM/yyyy"):WarehouseTime.Format(planned))</p>}
+@if(d.Recipient!=null){<p>Người nhận <strong>@d.Recipient</strong></p>}
+<p>@d.DeliveryAddress</p>
+@if(d.DeliveryNote!=null){<p>Ghi chú · @d.DeliveryNote</p>}
+@if(!string.IsNullOrWhiteSpace(d.Phone)){<p>Liên hệ <a href="tel:@d.Phone">@d.Phone</a></p>}
+<p>Quyền xem đến @WarehouseTime.Format(d.ExpiresAt) hoặc khi kết thúc chuyến.</p>
+<form asp-action="Result" asp-route-id="@d.AssignmentId" method="post" data-confirm="Xác nhận kết quả và kết thúc chuyến?">
+<label for="result-@d.AssignmentId" class="form-label">Người nhận, số biên bản hoặc lý do chưa giao được</label>
+<input name="reason" class="form-control mb-3" id="result-@d.AssignmentId" maxlength="400" required>
+<div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" name="status" value="DELIVERED">Đã giao đủ</button>
+<button class="btn btn-outline-danger" name="status" value="FAILED">Chưa giao được</button></div>
+<p class="form-text">Nếu khách chỉ nhận một phần, liên hệ điều phối để tách chuyến trước khi xác nhận.</p>
+</form></section>}

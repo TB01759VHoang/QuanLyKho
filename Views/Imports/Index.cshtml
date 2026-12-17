@@ -1,0 +1,27 @@
+@model InspectionQueue
+@{ ViewData["Title"]="Phiếu nhập chờ kiểm"; }
+<div class="page-heading"><div><h1>Phiếu nhập chờ kiểm</h1><p>Ưu tiên yêu cầu khẩn, ngày cần sớm và số phiếu đang chờ. Chỉ hàng đạt đã ghi sổ mới có thể cấp.</p></div></div>
+@if(Model.Tasks.Length==0){<p class="panel">Không còn phiếu nhập chờ kiểm trong phạm vi kho này.</p>}
+@{var priority=ViewData["Priority"] as Dictionary<int,ReceiptPriority>??new();}
+@foreach(var group in Model.Tasks.GroupBy(t=>t.ImportId).OrderByDescending(g=>priority.GetValueOrDefault(g.Key)?.Urgent??0)
+    .ThenBy(g=>priority.GetValueOrDefault(g.Key)?.NeededOn??DateOnly.MaxValue).ThenByDescending(g=>priority.GetValueOrDefault(g.Key)?.Affected??0)
+    .ThenByDescending(g=>g.Count(t=>t.Shortage>0)).ThenBy(g=>g.Key)){
+    var row=group.First();
+    <section class="panel mb-3">
+    <h2 class="h5"><a asp-action="Details" asp-route-id="@group.Key" class="document-open" title="Xem chi tiết @row.ImportCode" aria-label="Xem chi tiết @row.ImportCode"><ui-icon name="eye" />@row.ImportCode</a> · @row.WarehouseCode</h2>
+    @if(priority.TryGetValue(group.Key,out var pr)){
+    <p>@(pr.Urgent>0?"Khẩn · ":"")@pr.Affected yêu cầu nội bộ @if(pr.NeededOn is DateOnly need){<strong> · Cần từ @need.ToString("dd/MM/yyyy")</strong>}</p>
+    @if(pr.Blocked){<p class="alert alert-warning">Có hàng lỗi chờ ô cách ly. <a asp-controller="Warehouses" asp-action="Details" asp-route-id="@row.WarehouseId">Kiểm tra vị trí kho</a></p>}}
+    <p>@(row.Owner==null?"Chưa phân công":"Người kiểm · "+row.Owner) · @group.Count(t=>t.Shortage>0) mã hàng có nhu cầu chưa đủ</p>
+    <ul>@foreach(var item in group.OrderByDescending(i=>i.Shortage>0)){
+        <li>@item.ProductCode · @item.ProductName · Chờ kiểm @InputNumbers.Display(item.Quantity) @item.UnitName
+        @if(item.Shortage>0){<strong> · Còn thiếu @InputNumbers.Display(item.Shortage) @item.UnitName</strong>}</li>
+    }</ul>
+    @if(Model.Inspectors.Any(i=>i.WarehouseId==row.WarehouseId)){
+        <form asp-action="Assign" asp-route-id="@group.Key" class="d-flex align-items-end gap-2 flex-wrap" method="post">
+        <label>Người kiểm tại kho<select name="inspector" class="form-select" required>
+        @foreach(var i in Model.Inspectors.Where(i=>i.WarehouseId==row.WarehouseId)){<option value="@i.UserId" selected="@(i.UserName==row.Owner)">@i.UserName</option>}
+        </select></label><button class="btn btn-outline-primary">Phân công</button></form>
+    }
+    </section>
+}

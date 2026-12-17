@@ -1,0 +1,11 @@
+@model LotExpiryList
+@if(ViewData["RecallReady"] is true){<a asp-action="Recalls">Hồ sơ thu hồi theo lô</a>}
+@{ViewData["Title"]="Lô sắp hết hạn";}
+<div class="page-heading"><div><h1>Lô sắp hết hạn</h1><p class="page-description">Số dư dương trong khoảng hạn, tính theo ngày địa phương và chính sách đã xác nhận của từng kho. Bao gồm cả ô cách ly.</p></div><a class="btn btn-outline-secondary" asp-action="Index">Về số dư tồn</a></div>
+@if(Model.Notice is string notice){<div class="alert alert-warning mt-3" role="alert">@notice</div>}
+<section class="panel mt-3">
+<form method="get" class="row g-2 align-items-end mb-4"><div class="col-md-3"><label class="form-label" for="warehouseId">Kho</label><select id="warehouseId" name="warehouseId" asp-for="WarehouseId" asp-items="Model.Warehouses" class="form-select"><option value="">Tất cả kho được phép</option></select></div><div class="col-md-2"><label class="form-label" for="days">Trong số ngày</label><input id="days" name="days" type="number" min="0" max="3660" value="@Model.Days" class="form-control"></div><div class="col-md-4"><label class="form-label" for="search">SKU hoặc lô</label><input id="search" name="search" value="@Model.Search" maxlength="150" class="form-control"></div><div class="col-auto"><button class="btn btn-primary" type="submit">Lọc</button></div></form>
+<div class="table-responsive"><table class="table"><caption>Kho chưa có chính sách hạn được xác nhận không xuất hiện. Số dư bao gồm hàng cách ly, chưa trừ giữ hàng.</caption><thead><tr><th>Kho / ô</th><th>SKU</th><th>Lô</th><th>Số dư</th><th>Hạn dùng</th><th>Ngày kho</th><th>Còn ngày</th><th>Loại ô</th></tr></thead><tbody>@foreach(var row in Model.Items){<tr><td>@row.WarehouseCode / @row.LocationCode</td><td>@row.ProductCode · @row.ProductName</td><td class="code"><a asp-action="LotCard" asp-route-warehouseId="@row.WarehouseId" asp-route-locationId="@row.LocationId" asp-route-productId="@row.ProductId" asp-route-lotId="@row.LotId">@row.LotCode</a></td><td class="quantity">@row.Quantity</td><td>@row.ExpiryDate.ToString("yyyy-MM-dd")</td><td>@row.WarehouseDate.ToString("yyyy-MM-dd")</td><td>@row.DaysRemaining</td><td>@(row.IsQuarantine?"Cách ly":"Thường")</td></tr>}</tbody></table></div>
+@if(Model.Items.Count==0 && Model.Notice is null){<p class="mt-3">Không có lô phù hợp.</p>}
+</section>
+

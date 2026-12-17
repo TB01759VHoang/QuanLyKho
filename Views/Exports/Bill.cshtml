@@ -1,0 +1,41 @@
+@model SalesBill
+@{ ViewData["Title"] = "Phiếu tính tiền " + Model.ExportCode; }
+<div class="page-heading d-print-none">
+    <a asp-action="Details" asp-route-id="@Model.ExportId">Về phiếu xuất @Model.ExportCode</a>
+    <button class="btn btn-primary" type="button" data-print-sales-bill>In phiếu tính tiền</button>
+</div>
+<article class="panel sales-bill">
+    <h1>Phiếu tính tiền bán hàng</h1>
+    <p class="page-description">Chứng từ nội bộ · @Model.ExportDate.AddHours(7).ToString("dd/MM/yyyy")</p>
+    <dl class="row mb-4">
+        <dt class="col-sm-3">Khách hàng</dt><dd class="col-sm-9">@Model.Customer</dd>
+        <dt class="col-sm-3">Kho xuất</dt><dd class="col-sm-9">@Model.Warehouse</dd>
+        <dt class="col-sm-3">Đơn bán</dt><dd class="col-sm-9">@Model.OrderCode</dd>
+        <dt class="col-sm-3">Phiếu xuất</dt><dd class="col-sm-9">@Model.ExportCode</dd>
+    </dl>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Đơn vị</th>
+                <th scope="col" class="text-end">Số lượng xuất</th><th scope="col" class="text-end">Đơn giá đã duyệt</th>
+                <th scope="col" class="text-end">Thành tiền</th></tr></thead>
+            <tbody>
+            @foreach (var line in Model.Lines){
+                <tr>
+                    <th scope="row">@line.ProductCode · @line.ProductName</th><td>@line.Unit</td>
+                    <td class="text-end">@SalesMoney.Quantity(line.Quantity)</td>
+                    <td class="text-end">@SalesMoney.Format(line.UnitPrice)</td>
+                    <td class="text-end">@SalesMoney.Format(line.Amount)</td>
+                </tr>
+            }
+            </tbody>
+            <tfoot>
+                <tr><th colspan="4" class="text-end">Tổng tiền</th>
+                    <td class="text-end fw-bold" data-bill-total>@SalesMoney.Format(Model.Total)</td></tr>
+            </tfoot>
+        </table>
+    </div>
+</article>
+@section Scripts{
+<script src="~/js/sales-bill-print.js" asp-append-version="true"></script>
+}
+

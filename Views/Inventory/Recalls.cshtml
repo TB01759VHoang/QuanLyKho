@@ -1,0 +1,24 @@
+@model QuanLyKho.Controllers.RecallPlace[]
+@{ViewData["Title"]="Thu hồi theo lô";}
+<h1>Thu hồi theo lô</h1>
+<p>Đối chiếu riêng từng nơi nhận. Chốt hồ sơ vẫn giữ lô trong diện ngừng cấp. Chỉ chứng từ kho mới thay đổi tồn.</p>
+@if(User.IsInRole(Access.Admin)){
+<form asp-action="Recall" method="post" class="panel row g-2 align-items-end mb-3" data-confirm="Ngừng cấp lô tại mọi kho và mở hồ sơ truy vết?">
+<label class="col-md">Mã sản phẩm<input class="form-control" name="product" required></label>
+<label class="col-md">Mã lô đã xác minh<input class="form-control" name="lot" required></label>
+<label class="col-md">Thông báo thu hồi<input class="form-control" name="reference" required maxlength="250"></label>
+<div class="col-md-auto"><button class="btn btn-outline-danger">Ngừng cấp và truy vết</button></div></form>}
+@if(Model.Length==0){<p>Chưa có hồ sơ trong phạm vi kho.</p>}
+@foreach(var group in Model.GroupBy(t=>t.RecallId)){
+var r=group.First();
+<section class="panel mb-3"><h2 class="h5">@r.Code · @r.LotCode · @(r.ClosedAt.HasValue?"Đã đối chiếu":"Đang thu hồi")</h2>
+<p>@r.Reference · Trong phạm vi xem @group.Sum(t=>t.Quantity) · Đã thu @group.Sum(t=>t.Recovered) · Đã dùng @group.Sum(t=>t.Consumed) · Chờ xử lý @group.Sum(t=>t.Quantity-t.Recovered-t.Consumed)</p>
+@foreach(var item in group){
+<p>@item.WarehouseName · @item.Place · @item.Quantity · @item.Evidence</p>
+@if(Access.Can(User,Access.ApproveCount)&&item.Quantity>item.Recovered+item.Consumed){
+<form asp-action="Reconcile" asp-route-id="@item.TaskId" method="post" class="row g-2 align-items-end">
+<label class="col-md">Đã thu lũy kế<input name="recovered" type="number" class="form-control" step="1" min="@InputNumbers.Input(item.Recovered)" value="@InputNumbers.Input(item.Recovered)" required></label>
+<label class="col-md">Đã dùng lũy kế<input name="consumed" type="number" class="form-control" step="1" min="@InputNumbers.Input(item.Consumed)" value="@InputNumbers.Input(item.Consumed)" required></label>
+<label class="col-md">Căn cứ<input class="form-control" required maxlength="250" name="evidence"></label>
+<div class="col-md-auto"><button class="btn btn-outline-primary">Đối chiếu</button></div></form>}}
+</section>}

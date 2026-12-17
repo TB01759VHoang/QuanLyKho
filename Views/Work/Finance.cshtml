@@ -1,0 +1,30 @@
+@model CashItem[]
+@{
+    ViewData["Title"]="Thu chi hoàn tiền";
+    var state=ViewData["State"] as string;
+    var wh=ViewData["WarehouseId"] as int?;
+    var states=new Dictionary<string,string>{{"PENDING","Chờ xử lý"},{"PAID","Đã xác nhận"},{"CANCELLED","Đã hủy"},{"ALL","Tất cả"}};
+    string Money(decimal x)=>x.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))+" đ";
+}
+<a asp-action="Index">Công việc của tôi</a>
+<div class="page-heading mt-3"><h1>Thu chi hoàn tiền</h1>
+<a class="btn btn-outline-primary" asp-action="Finance" asp-route-warehouseId="@wh" asp-route-excel="true" asp-route-state="@state">Xuất Excel</a></div>
+<p>Đối chiếu chứng từ trước khi xác nhận. Người lập khoản hoàn không tự xác nhận tiền. Giao dịch thực tế thực hiện ngoài hệ thống.</p>
+<form method="get" class="row g-2 align-items-end mb-3">
+<label class="col-md-4">Kho<select class="form-select" name="warehouseId"><option value="">Tất cả kho được cấp</option>
+@foreach(var w in (Warehouse[])ViewData["Stores"]!){<option value="@w.WarehouseId" selected="@(wh==w.WarehouseId)">@w.WarehouseName</option>}</select></label>
+<label class="col-md-4">Trạng thái<select class="form-select" name="state">
+@foreach(var s in states){<option value="@s.Key" selected="@(state==s.Key)">@s.Value</option>}</select></label>
+<div class="col-auto"><button class="btn btn-primary">Lọc</button></div></form>
+<section class="panel">
+<h2 class="h5">@states[state!] · @Model.Length khoản</h2>
+@if(state is "PENDING" or "PAID"){<p>Chi cho khách <strong>@Money(Model.Where(x=>x.Kind=="customer").Sum(x=>(decimal)x.Amount))</strong> · Thu từ nhà cung cấp <strong>@Money(Model.Where(x=>x.Kind=="supplier").Sum(x=>(decimal)x.Amount))</strong></p>}
+@if(Model.Length==0){<p>Không có khoản hoàn phù hợp.</p>}
+@foreach(var x in Model){
+    <div class="work-row">
+    <div><a asp-controller="Returns" asp-action="Details" asp-route-id="@x.DocumentId" asp-route-kind="@x.Kind" asp-fragment="@("refund-"+x.RefundId)">@x.Code · Khoản #@x.RefundId</a>
+    <div>@(x.Kind=="customer"?"Chi cho khách":"Thu từ nhà cung cấp") · @WarehouseTime.Format(x.CreatedAt)</div></div>
+    <div><strong>@Money(x.Amount)</strong><div>@states[x.State]</div></div>
+    </div>
+}
+</section>

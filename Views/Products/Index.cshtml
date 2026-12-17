@@ -1,0 +1,62 @@
+@using QuanLyKho.Data
+@model ProductList
+@{
+    ViewData["Title"] = "Sản phẩm";
+    bool viewSalePrice = Access.Can(User, Access.SalesPrices) || Access.Can(User, Access.EditListPrice);
+}
+<div class="page-heading"><div><h1>Sản phẩm</h1><p class="page-description">Quản lý mã hàng, đơn vị và mã vạch dùng chung trong hệ thống.</p></div>
+@if(Access.Can(User,Access.ManageCatalog) && Access.Can(User,Access.EditListPrice)){<a asp-action="Edit" class="btn btn-primary">Thêm sản phẩm</a>}</div>
+<section class="panel">
+    <form method="get" asp-action="Index" class="row g-2 align-items-end mb-4" role="search">
+        <div class="col-md-6">
+            <label class="form-label" for="search">Mã hoặc tên sản phẩm</label>
+            <input placeholder="Tìm theo SKU, mã vạch hoặc tên sản phẩm…" class="form-control" type="search" id="search" name="search" value="@Model.Search" maxlength="150">
+        </div>
+        <div class="col-md-3"><label for="origin" class="form-label">Nguồn hàng</label><select id="origin" name="origin" class="form-select"><option value="">Tất cả nguồn hàng</option><option value="DOMESTIC" selected="@(Model.Origin=="DOMESTIC")">Hàng nội địa</option><option value="IMPORTED" selected="@(Model.Origin=="IMPORTED")">Hàng nhập khẩu</option><option value="UNKNOWN" selected="@(Model.Origin=="UNKNOWN")">Chưa phân loại</option></select></div>
+        <div class="col-auto"><button class="btn btn-primary" type="submit">Tìm kiếm</button></div>
+    </form>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><div class="empty-icon"><ui-icon name="box" /></div><h3>Không tìm thấy sản phẩm phù hợp.</h3><p>Thử tìm bằng mã SKU, mã vạch hoặc một phần tên sản phẩm.</p></div>
+    }
+    else
+    {
+        <div class="table-responsive" tabindex="0" aria-label="Bảng sản phẩm">
+            <table class="table align-middle">
+                <caption class="caption-top">@Model.Total sản phẩm</caption>
+                <thead><tr><th scope="col">Mã SKU</th><th scope="col">Tên sản phẩm</th><th scope="col">Danh mục</th><th scope="col">Đơn vị</th>@if(viewSalePrice){<th scope="col">Giá niêm yết</th>}<th scope="col">Nguồn hàng</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr><th scope="row" class="text-nowrap code">@item.Code</th><td>@item.Name</td><td>@item.Category</td><td>@item.Unit</td>@if(viewSalePrice){<td>@(item.ListPrice is decimal price ? SalesMoney.Format(price) : "Chưa có giá")</td>}<td><span class="status">@(item.Origin=="IMPORTED"?"Hàng nhập khẩu":item.Origin=="DOMESTIC"?"Hàng nội địa":"Chưa phân loại")</span><div class="form-text">@item.Country</div></td><td><span class="status @(item.IsActive ? "status-active" : "")">@(item.IsActive ? "Đang hoạt động" : "Ngừng hoạt động")</span></td><td>
+<div class="row-actions">
+<a class="compact-action eye detail-link" asp-action="Details" asp-route-id="@item.ProductId" aria-label="Xem chi tiết @item.Code" title="Xem chi tiết @item.Code"><ui-icon name="eye" /></a>
+@if(Access.Can(User,Access.ManageCatalog)){
+<a class="icon-button" asp-action="Edit" asp-route-id="@item.ProductId" aria-label="Sửa @item.Code" title="Sửa sản phẩm"><ui-icon name="edit" /></a>
+<form asp-action="Delete" asp-route-id="@item.ProductId" method="post" data-confirm="Xóa sản phẩm chưa được sử dụng?"><button class="icon-button text-danger" type="submit" aria-label="Xóa @item.Code" title="Xóa sản phẩm"><ui-icon name="trash" /></button></form>
+}
+</div></td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.PageCount > 1)
+        {
+            <nav class="d-flex align-items-center gap-3 flex-wrap" aria-label="Trang sản phẩm">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn btn-outline-primary" asp-route-search="@Model.Search" asp-route-origin="@Model.Origin" asp-route-page="@(Model.Page - 1)">Trang trước</a>
+                }
+                <span>Trang @Model.Page / @Model.PageCount</span>
+                @if (Model.Page < Model.PageCount)
+                {
+                    <a class="btn btn-outline-primary" asp-route-search="@Model.Search" asp-route-origin="@Model.Origin" asp-route-page="@(Model.Page + 1)">Trang sau</a>
+                }
+            </nav>
+        }
+    }
+</section>
+
+
+
+

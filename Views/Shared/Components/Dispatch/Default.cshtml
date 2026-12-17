@@ -1,0 +1,21 @@
+@model QuanLyKho.Controllers.DispatchPanel
+@{var last=Model.Log.FirstOrDefault();var move=Model.Kind=="transfer";}
+@if(Model.CanAsk||Model.CanWrite||last!=null){
+<section class="panel my-3">
+<h2 class="h5">@(move?"Theo dõi hàng đang đi":Model.Kind=="delivery"?"Lịch sử giao hàng":"Hẹn phản hồi")</h2>
+@if(last!=null){
+<p>@last.UserName · @last.Note @if(last.DueAt is DateTime next){<strong> · @WarehouseTime.Format(next)</strong>}</p>
+@if(Model.Log.Length>1){
+<details class="mb-2"><summary>Các lần trước</summary><ol>@foreach(var item in Model.Log.Skip(1)){<li>@WarehouseTime.Format(item.WrittenAt) · @item.UserName · @item.Note @if(item.DueAt is DateTime old){<span> · Hẹn @WarehouseTime.Format(old)</span>}</li>}</ol></details>}}
+@if(Model.CanAsk||Model.CanWrite){
+<details><summary>@(move?"Ghi biên bản thiếu hoặc đổi giờ đến":Model.CanWrite?"Nhận xử lý và hẹn giờ cập nhật":"Xin lịch bổ sung từ kho")</summary>
+<form asp-controller="Dispatch" asp-action="Update" method="post" class="row g-2 mt-1 align-items-end">
+<input type="hidden" name="kind" value="@Model.Kind"><input type="hidden" name="id" value="@Model.Id"><input type="hidden" name="last" value="@(last?.NoteId??0)">
+<label class="col-md-6">@(move?"Người vận chuyển, lý do trễ hoặc biên bản cần đối soát":"Nội dung xử lý nội bộ")<textarea name="note" required maxlength="400" class="form-control"></textarea></label>
+@if(Model.CanWrite){<label class="col-md-4">@(move?"Dự kiến đến hoặc hẹn đối soát":"Hẹn phản hồi") (VN)<input class="form-control" type="datetime-local" name="due" required></label>
+<div class="col-md-auto"><button class="btn btn-outline-primary"><ui-icon name="save" />Lưu lịch</button></div>}
+@if(Model.CanAsk){<div class="col-md-auto"><button class="btn btn-outline-secondary" name="ask" value="true" formnovalidate>Xin lịch từ kho</button></div>}
+</form>
+<p class="form-text">@(move?"Ghi nhận ở đây chưa xác nhận mất hàng. Chỉ quản lý mới được chốt thất lạc.":"Lịch cập nhật chưa phải cam kết giao hàng.")</p>
+</details>}
+</section>}

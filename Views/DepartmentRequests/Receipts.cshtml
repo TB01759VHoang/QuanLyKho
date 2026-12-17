@@ -1,0 +1,11 @@
+@model QuanLyKho.Controllers.OwnReceipt[]
+@{ViewData["Title"]="Biên nhận của tôi";}
+<h1>Biên nhận của tôi</h1>
+<p>100 lần cấp gần nhất do bạn ghi sổ, gồm cả những ca hỗ trợ đã kết thúc.</p>
+<form method="get" class="d-flex gap-2 align-items-end mb-3"><label>Mã yêu cầu<input class="form-control" value="@ViewData["Code"]" name="code"></label><button class="btn btn-primary">Tra cứu</button></form>
+@if(Model.Length==0){<p>Chưa có lần cấp khớp với yêu cầu này.</p>}
+else{
+<div class="table-responsive"><table class="table"><thead><tr><th>Ghi sổ</th><th>Yêu cầu</th><th>Kho</th><th>Giờ Việt Nam</th></tr></thead><tbody>
+@foreach(var r in Model){<tr><td>#@r.PostingId</td><td>@r.RequestCode</td><td>@r.WarehouseCode</td><td>@WarehouseTime.Format(r.PostedAt)</td></tr>}
+</tbody></table></div>}
+<a asp-action="Index">Về danh sách yêu cầu</a>

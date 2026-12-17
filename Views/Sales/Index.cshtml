@@ -1,0 +1,31 @@
+@using QuanLyKho.Data
+@model ListPage<SalesSummary>
+@{ ViewData["Title"]="Đơn bán"; }
+<div class="page-heading"><div><h1>@(ViewData["MySales"] is true?"Đơn bán của tôi":"Đơn bán")</h1><p class="page-description">Quản lý đơn hàng, số đã xuất và tiến độ giao cho khách.</p></div>
+@if(Access.Can(User,Access.SalesWrite) && Access.Can(User,Access.SalesPrices)){<a asp-action="Create" class="btn btn-primary">Lập đơn bán</a>}</div>
+@if (!User.IsInRole(Access.Admin) && Access.AssignedWarehouses(User).Length == 0){
+<p role="status" class="alert alert-info">Liên hệ quản trị viên để được cấp kho bán hàng.</p>
+}
+@if(ViewData["SalesScope"] is bool personal){
+<nav class="scope-switch" aria-label="Phạm vi đơn bán">
+<a asp-action="Index" asp-route-mine="true" asp-route-customers="@(ViewData["CustomerChoices"]!=null?"true":null)" asp-route-warehouseId="@Model.Filter.WarehouseId" aria-current="@(personal?"page":null)">Đơn của tôi</a>
+<a asp-action="Index" asp-route-mine="false" asp-route-customers="@(ViewData["CustomerChoices"]!=null?"true":null)" asp-route-warehouseId="@Model.Filter.WarehouseId" aria-current="@(!personal?"page":null)">Tất cả đơn tại kho được cấp</a>
+</nav>}
+@if(ViewData["CustomerChoices"] is List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> clients){
+<form asp-action="Index" method="get" class="scope-switch align-items-end">
+<input type="hidden" name="customers" value="true"><input type="hidden" name="mine" value="@(ViewData["MySales"] is true?"true":"false")">
+<input type="hidden" name="warehouseId" value="@Model.Filter.WarehouseId">
+<label>Khách hàng trên đơn<select class="form-select" name="customerId"><option value="">Tất cả khách hàng</option>
+@foreach(var client in clients){<option value="@client.Value" selected="@(client.Value==ViewData["ChosenCustomer"]?.ToString())">@client.Text</option>}</select></label>
+<button class="btn btn-outline-primary">Xem đơn</button></form>}
+<section class="panel">
+<partial name="_ListFilters" model="Model.Filter" /><div class="table-responsive"><table class="table"><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Kho</th><th>Ngày</th><th>Trạng thái</th><th class="detail-column">Chi tiết</th></tr></thead><tbody>
+@foreach(var row in Model.Items){<tr><th>@row.Code</th><td>@row.Customer</td><td>@row.Warehouse</td><td>@WarehouseTime.Local(row.Date).ToString("dd/MM/yyyy")</td><td><status-badge value="@row.Status" /></td><td><a asp-action="Details" asp-route-id="@row.Id" class="compact-action eye detail-link" aria-label="Xem chi tiết @row.Code" title="Xem chi tiết @row.Code"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></td></tr>}
+</tbody></table></div>
+@if(Model.Items.Count==0){<div class="empty-state"><div class="empty-icon"><ui-icon name="out" /></div><h3>Chưa có đơn bán.</h3><p>Thử bỏ bớt bộ lọc hoặc lập đơn mới cho khách hàng.</p></div>}
+<partial name="_ListPagination" model="Model.Filter" /></section>
+
+
+
+
+

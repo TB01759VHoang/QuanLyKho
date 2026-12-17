@@ -1,0 +1,64 @@
+@using QuanLyKho.Data
+@model CountShortageDetails
+@{
+    var c=Model.Case;
+    ViewData["Title"]=c.CaseCode;
+    string version=Convert.ToBase64String(c.Version);
+    int step=c.Status switch {"OPEN"=>0,"INVESTIGATING"=>1,"SUBMITTED"=>2,"APPROVED"=>3,"CLOSED"=>4,_=>0};
+    var relevant=Model.Lines.Where(l=>l.ReportedQuantity<l.SystemQuantity||l.ConfirmedQuantity!=l.SystemQuantity).ToArray();
+    var matched=Model.Lines.Except(relevant).ToArray();
+}
+<div class="page-heading"><div><h1>@c.CaseCode</h1><p>@Model.Warehouse · Kiểm kê @Model.Check.CheckCode</p></div><a asp-action="Index">Danh sách hồ sơ</a></div>
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+@if(c.Status!="CANCELLED"){@await Html.PartialAsync("_Workflow",(new[]{"Phát hiện thiếu","Xác minh","Duyệt phương án","Chốt kiểm kê","Hoàn tất"},step))}
+<section class="panel mb-3">
+    <p><strong data-shortage-status="@c.Status">@CountShortageLabels.Status(c.Status)</strong></p>
+    <p>Người xác minh: <strong>@(Model.Owner??"Chưa nhận xử lý")</strong>@if(Model.Approver is not null){<span> · Người duyệt: <strong>@Model.Approver</strong></span>}</p>
+    <p>Hồ sơ ghi nhận nguyên nhân và phương án. Tồn chỉ thay đổi sau khi quản lý chốt kiểm kê.</p>
+    <a asp-controller="Counts" asp-action="Details" asp-route-id="@c.StockCheckId" class="btn btn-outline-primary">Mở phiên kiểm kê</a>
+    @if(Model.CanClaim){<form asp-action="Transition" asp-route-id="@c.CaseId" method="post" class="mt-3"><input type="hidden" name="version" value="@version"><button class="btn btn-primary" name="step" value="claim" type="submit">Nhận xác minh</button></form>}
+    @if(c.Status=="APPROVED"){<p class="alert alert-info mt-3 mb-0" role="status">Phương án đã duyệt. Mở phiên kiểm kê để duyệt kết quả và chốt điều chỉnh. Hồ sơ tự hoàn tất khi ghi sổ thành công.</p>}
+    @if(c.PostingId is long posting){<p class="mt-3 mb-0">Đã ghi sổ điều chỉnh, mã <strong>@posting</strong>.</p>}
+</section>
+@if(!Model.SnapshotCurrent&&c.Status is not ("CLOSED" or "CANCELLED")){
+    <div class="alert alert-warning" role="alert">Tồn đã thay đổi so với lúc kiểm kê. Chưa thể duyệt hoặc chốt theo số chụp cũ. Quản lý cần hủy hồ sơ này có lý do và lập phiên kiểm kê mới.</div>
+}
+<section class="panel mb-3"><h2 class="h4">Số lượng đối chiếu</h2><p class="form-text">Thiếu = tồn lúc chụp trừ số đã xác minh. Nếu đếm nhầm hoặc tìm thấy hàng, cập nhật ở phiên kiểm kê trước khi gửi phương án.</p>
+<div data-shortage-primary><partial name="_Lines" model="relevant" /></div>
+@if(matched.Length>0){<details class="mt-3"><summary class="shortage-lines-summary">Xem @matched.Length dòng khác đã khớp</summary><partial name="_Lines" model="matched" /></details>}
+</section>
+@if(Model.CanEdit){
+<section class="panel mb-3"><h2 class="h4">Kết quả xác minh và phương án</h2>
+    <p>Đối chiếu đúng ô chứa, đơn vị, phiếu nhập/xuất/chuyển và số đếm lại. Hàng đã giữ cho đơn khác cần được quản lý xử lý trước khi gửi duyệt.</p>
+    <form asp-action="Save" asp-route-id="@c.CaseId" method="post">
+        <input type="hidden" name="Version" value="@Model.Form.Version">
+        <div class="row g-3">
+            <div class="col-12 col-lg-6"><label class="form-label" for="cause">Nguyên nhân</label><select id="cause" name="CauseCode" class="form-select"><option value="">Chọn nguyên nhân</option>@foreach(var cause in CountShortageLabels.Causes){<option value="@cause.Key" selected="@(Model.Form.CauseCode==cause.Key)">@cause.Value</option>}</select></div>
+            <div class="col-12 col-lg-6"><label class="form-label" for="resolution">Phương án đề xuất</label><select id="resolution" name="ResolutionCode" class="form-select"><option value="">Chọn phương án</option>@foreach(var resolution in CountShortageLabels.Resolutions){<option value="@resolution.Key" selected="@(Model.Form.ResolutionCode==resolution.Key)">@resolution.Value</option>}</select></div>
+            <div class="col-12"><label class="form-label" for="findings">Kết quả xác minh</label><textarea id="findings" name="Findings" class="form-control" rows="4" maxlength="2000">@Model.Form.Findings</textarea><p class="form-text">Ghi số đã đếm lại, nơi đã tìm, chứng từ đã đối chiếu và căn cứ đề xuất. Chưa xác định nguyên nhân cần ghi rõ các bước đã xác minh.</p></div>
+            <div class="col-12"><label class="form-label" for="evidence">Biên bản và chứng từ đối chiếu</label><textarea id="evidence" name="Evidence" class="form-control" rows="2" maxlength="1000">@Model.Form.Evidence</textarea><p class="form-text">Nhập mã biên bản, mã phiếu hoặc đường dẫn tài liệu để quản lý tra cứu.</p></div>
+        </div>
+        <div class="d-flex gap-3 flex-wrap mt-3"><button class="btn btn-outline-primary" name="intent" value="draft" type="submit"><ui-icon name="save" />Lưu xác minh</button><button class="btn btn-primary" name="intent" value="submit" type="submit">Gửi phương án cho quản lý</button></div>
+    </form>
+</section>
+}else if(c.Findings is not null || c.Evidence is not null){
+<section class="panel mb-3"><h2 class="h4">Phương án đã ghi nhận</h2>
+    <p><strong>Nguyên nhân:</strong> @CountShortageLabels.Causes.GetValueOrDefault(c.CauseCode??"","Chưa chọn")</p>
+    <p><strong>Đề xuất:</strong> @CountShortageLabels.Resolutions.GetValueOrDefault(c.ResolutionCode??"","Chưa chọn")</p>
+    <p class="shortage-note"><strong>Xác minh:</strong> @c.Findings</p><p class="shortage-note"><strong>Đối chiếu:</strong> @c.Evidence</p>
+</section>}
+@if(Model.CanRecall){<section class="panel mb-3"><p>Cần bổ sung hoặc sửa số đếm? Rút phương án trước khi quản lý duyệt.</p><form asp-action="Transition" asp-route-id="@c.CaseId" method="post"><input type="hidden" name="version" value="@version"><button class="btn btn-outline-primary" name="step" value="recall" type="submit">Rút phương án để xác minh lại</button></form></section>}
+@if(Model.CanReview||Model.CanReopen||Model.CanCancel){
+<section class="panel mb-3"><h2 class="h4">Ý kiến quản lý</h2>
+<form asp-action="Transition" asp-route-id="@c.CaseId" method="post"><input type="hidden" name="version" value="@version">
+    <label class="form-label" for="review-note">Căn cứ duyệt hoặc yêu cầu xử lý tiếp</label><textarea id="review-note" name="note" class="form-control" rows="3" maxlength="1000" required></textarea>
+    <div class="d-flex gap-3 flex-wrap mt-3">
+        @if(Model.CanReview&&Model.SnapshotCurrent){<button class="btn btn-primary" name="step" value="approve" type="submit">Duyệt phương án xử lý</button>}
+        @if(Model.CanReview){<button class="btn btn-outline-primary" name="step" value="return" type="submit">Trả về xác minh</button>}
+        @if(Model.CanReopen){<button class="btn btn-outline-primary" name="step" value="reopen" type="submit">Yêu cầu xác minh lại</button>}
+        @if(Model.CanCancel){<button class="btn btn-outline-danger" name="step" value="cancel" type="submit">Hủy hồ sơ và phiên để kiểm kê lại</button>}
+    </div>
+</form></section>}
+@if(c.ReviewNote is not null){<section class="panel mb-3"><h2 class="h4">Ý kiến gần nhất</h2><p class="shortage-note mb-0">@c.ReviewNote</p></section>}
+@if(c.Status=="CANCELLED"&&Access.Can(User,Access.Count)){<p><a asp-controller="Counts" asp-action="Create" asp-route-warehouseId="@Model.Check.WarehouseId" class="btn btn-primary">Lập phiên kiểm kê mới</a></p>}
+<section class="panel"><h2 class="h4">Lịch sử xử lý</h2><ol>@foreach(var e in Model.History){<li class="mb-3"><strong>@e.Actor</strong> — @e.Note <small class="d-block text-muted">@e.CreatedAt.AddHours(7).ToString("dd/MM/yyyy HH:mm")</small></li>}</ol></section>

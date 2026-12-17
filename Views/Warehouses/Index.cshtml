@@ -1,0 +1,34 @@
+@using QuanLyKho.Data
+@model ListPage<Warehouse>
+@{
+    ViewData["Title"] = "Kho hàng";
+}
+<div class="page-heading"><h1>Kho hàng</h1>
+@if(User.IsInRole(Access.Admin)){<a asp-action="Edit" class="btn btn-primary">Thêm kho</a>}</div>
+<section class="panel">
+<partial name="_TextSearch" model="Model.Filter" />
+    @if (Model.Items.Count == 0)
+    {
+        <p class="mb-0">Chưa có kho được cấp quyền.</p>
+    }
+    else
+    {
+        <div class="table-responsive" tabindex="0" aria-label="Danh sách kho">
+            <table class="table align-middle mb-0">
+                <thead><tr><th scope="col">Mã kho</th><th scope="col">Tên kho</th><th scope="col">Trạng thái</th><th scope="col" class="detail-column">Chi tiết</th></tr></thead>
+                <tbody>
+                @foreach (var warehouse in Model.Items)
+                {
+                    <tr><th scope="row">@warehouse.WarehouseCode</th><td>@warehouse.WarehouseName</td><td>@(warehouse.IsActive ? "Đang hoạt động" : "Ngừng hoạt động")</td><td><a asp-action="Details" asp-route-id="@warehouse.WarehouseId" class="compact-action eye detail-link" aria-label="Xem chi tiết @warehouse.WarehouseCode" title="Xem chi tiết @warehouse.WarehouseCode"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+<partial name="_ListPagination" model="Model.Filter" /></section>
+
+
+
+
+
+

@@ -1,0 +1,56 @@
+@model WorkBoard
+@{
+    ViewData["Title"]="Công việc của tôi";
+    int me=int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+    bool Can(string key)=>Access.Can(User,key);
+    var now=DateTime.UtcNow;
+    var stores=ViewData["Stores"] as Warehouse[]??[];
+    var late=Model.Tasks.Count(t=>t.Since<now.AddHours(-Model.Hours));
+}
+<div class="page-heading"><div><h1>Công việc của tôi</h1>
+<p class="page-description">@Model.Tasks.Length việc đang chờ · @late việc quá @Model.Hours giờ. Cập nhật khi mở trang, tính trên tất cả kho được giao.</p></div>
+<a asp-action="Index">Cập nhật</a></div>
+<section class="today-panel">
+<div class="today-actions">
+@if(Model.Reviews.Length>0){<a asp-action="Review">Duyệt nhiều phiếu (@Model.Reviews.Length)</a>}
+@if(Can(Access.SupplySuggest)&&Can(Access.WarehouseRead)){<a asp-action="New" asp-route-kind="SUPPLY">Đề xuất bổ sung</a>}
+@if(Can(Access.Audit)){<a asp-action="New" asp-route-kind="VARIANCE">Báo sai lệch</a>}
+@if(Can(Access.WarehouseRead)&&(Can(Access.RefundCreate)||Can(Access.RefundConfirm))){<a asp-action="Finance">Thu chi hoàn tiền</a>}
+@if(Can(Access.DepartmentApprove)&&ViewData["DepartmentsEnabled"] is true){<a asp-action="Delegations">Ủy quyền duyệt</a>}
+@if(Can(Access.DepartmentIssue)&&ViewData["DepartmentsEnabled"] is true){<a asp-controller="DepartmentBatches" asp-action="Index">Soạn theo đợt</a>}
+@if(Can(Access.DepartmentCreate)&&ViewData["DepartmentsEnabled"] is true){<a asp-controller="DepartmentRequests" asp-action="Create">Lập yêu cầu</a>}
+@if(Can(Access.Audit)&&Can(Access.ViewPrices)){
+    @foreach(var s in stores){<a asp-controller="Valuation" asp-action="Index" asp-route-warehouseId="@s.WarehouseId">Giá trị tồn · @s.WarehouseCode</a>}}
+@if(User.IsInRole(Access.Admin)){<a asp-action="History">Lịch sử thay đổi quyền</a>}
+</div>
+<h2 class="h5 mt-3">Thông báo cần xử lý</h2>
+@if(Model.Tasks.Length==0){<p>Chưa có việc được chuyển đến bạn.</p>}
+@foreach(var t in Model.Tasks){
+    var hours=Math.Max(0,(int)(now-t.Since).TotalHours);
+    var href=t.Controller=="Work"?"#ticket-"+t.Id:Url.Action("Details",t.Controller,new{id=t.Id,kind=t.Kind});
+    <div class="work-row"><a href="@href"><strong>@t.Title</strong> · @t.Code</a>
+        <span class="@(hours>=Model.Hours||t.Alert?"text-danger":"text-secondary")">@(hours>=Model.Hours?"Quá hạn · ":"")@(hours==0?"Dưới 1 giờ":hours+" giờ") · @WarehouseTime.Format(t.Since)</span>
+    </div>
+}
+</section>
+@if(Model.Tickets.Length>0){
+<section class="panel"><h2 class="h5">Đề xuất và phản hồi</h2>
+@foreach(var t in Model.Tickets){
+    <div id="ticket-@t.TicketId" class="work-ticket">
+        <strong>#@t.TicketId · @(t.Kind=="SUPPLY"?"Bổ sung hàng":"Sai lệch ghi sổ") · @t.WarehouseName</strong>
+        <p class="form-text">@t.UserName · @WarehouseTime.Format(t.CreatedAt)</p>
+        @if(t.Kind=="SUPPLY"){
+            <p>@t.Product · Đề xuất @t.Quantity
+            @if(Can(Access.WarehouseRead)){<a asp-controller="Supply" asp-action="Index" asp-route-warehouseId="@t.WarehouseId" asp-route-productId="@t.ProductId">Kiểm tra nhu cầu và nguồn mua</a>}</p>
+        }else{<a asp-controller="Books" asp-action="Index" asp-route-warehouseId="@t.WarehouseId" asp-route-postingId="@t.PostingId">Mở mã ghi sổ #@t.PostingId</a>}
+        <p>@t.Reason</p>
+        @if(t.AnsweredAt is DateTime at){<p class="next-step">@t.Responder · @WarehouseTime.Format(at) · @t.Answer</p>}
+        else if(t.Actor!=me&&WorkDesk.CanAnswer(User,t.Kind)){
+            <form asp-action="Answer" asp-route-id="@t.TicketId" method="post" class="row g-2 align-items-end">
+            <label class="col-sm">Kết quả xử lý và mã chứng từ nếu có<input name="answer" required maxlength="400" class="form-control"></label>
+            <div class="col-sm-auto"><button class="btn btn-primary">Gửi phản hồi</button></div></form>
+            <p class="form-text">Phản hồi chỉ lưu kết quả trao đổi. Việc mua hàng hoặc điều chỉnh tồn cần chứng từ riêng.</p>
+        }else{<span>Đang chờ phản hồi</span>}
+    </div>
+}
+</section>}

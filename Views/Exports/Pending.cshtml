@@ -1,0 +1,25 @@
+@model ListPage<PendingDocument>
+@{ ViewData["Title"]="Phiếu xuất chờ chốt"; }
+<div class="page-heading">
+    <div><h1>Phiếu xuất chờ chốt</h1><p>Phiếu có ngày xuất sớm nhất được xếp trước.</p></div>
+    <a asp-controller="Home" asp-action="Index" asp-route-warehouseId="@Model.Filter.WarehouseId">Tổng quan</a>
+</div>
+<section class="panel">
+@if (Model.Items.Count==0) {
+    <p>Không còn phiếu xuất chờ chốt trong phạm vi kho này.</p>
+} else {
+    <div class="table-responsive">
+    <table class="table">
+        <thead><tr><th>Mã phiếu</th><th>Kho</th><th class="detail-column">Chi tiết</th></tr></thead>
+        <tbody>
+        @foreach (var row in Model.Items) {
+            <tr><td>@row.Code</td><td>@row.Warehouse</td>
+            <td><a asp-action="Details" asp-route-id="@row.Id" class="compact-action eye detail-link"
+                aria-label="Xem chi tiết @row.Code" title="Xem chi tiết @row.Code"><ui-icon name="eye" /></a></td></tr>
+        }
+        </tbody>
+    </table>
+    </div>
+    <partial name="_ListPagination" model="Model.Filter" />
+}
+</section>

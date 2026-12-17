@@ -1,0 +1,98 @@
+@model DeliveryForm
+@{
+    var s=Model.Source;
+    ViewData["Title"]=Model.DeliveryId.HasValue?"Sửa đợt giao":"Lập đợt giao";
+    bool pickup=Model.Method=="PICKUP";
+    bool full=Model.SourceLines.Select((l,i)=>l.Remaining==Model.Lines[i].Quantity).All(v=>v);
+}
+<div class="page-heading">
+    <div><h1>@ViewData["Title"]</h1>
+        <p class="page-description">Đợt @Model.Sequence · @(Model.DeliveryId.HasValue?Model.Code:"Mã tự tạo khi lưu")</p>
+    </div>
+    <a class="btn btn-outline-secondary" asp-controller="Exports" asp-action="Details" asp-route-id="@Model.ExportId">Về phiếu xuất</a>
+</div>
+<form asp-action="Create" asp-route-exportId="@Model.ExportId" asp-route-id="@Model.DeliveryId" method="post" class="panel trip-form">
+    <input asp-for="SubmissionId" type="hidden">
+    <input asp-for="Revision" type="hidden">
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    @if(ViewData["Released"] is true){<p role="status" class="text-danger">Một số dòng đã được phân hết ở đợt khác. Số giao của các dòng này đã chuyển về 0.</p>}
+    <dl class="trip-source">
+        <div><dt>Khách hàng</dt><dd>@s.Customer</dd></div>
+        <div><dt>Kho xuất</dt><dd>@s.Warehouse</dd></div>
+        <div><dt>Đơn bán</dt><dd>@if(s.SalesOrderId.HasValue){<a asp-controller="Sales" asp-action="Details" asp-route-id="@s.SalesOrderId">@s.OrderCode</a>}else{<span>Không kèm đơn bán</span>}</dd></div>
+        <div><dt>Phiếu xuất</dt><dd><a asp-controller="Exports" asp-action="Details" asp-route-id="@Model.ExportId">@s.ExportCode</a></dd></div>
+    </dl>
+    <section aria-labelledby="recipient-title">
+        <h2 id="recipient-title">Thông tin giao nhận</h2>
+        <div class="trip-fields">
+            <div><label asp-for="Method" class="form-label"></label>
+                <select asp-for="Method" class="form-select">
+                    <option value="INTERNAL">Tài xế nội bộ</option>
+                    <option value="CARRIER">Thuê đơn vị vận chuyển</option>
+                    <option value="PICKUP">Khách đến lấy tại kho</option>
+                </select>
+            </div>
+            <div><label asp-for="Planned" class="form-label"></label>
+                <input asp-for="Planned" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" required>
+            </div>
+            <div><label asp-for="Recipient" class="form-label"></label>
+                <input asp-for="Recipient" maxlength="150" autocomplete="off" class="form-control" required>
+            </div>
+            <div><label asp-for="Phone" class="form-label"></label>
+                <input asp-for="Phone" type="tel" maxlength="24" placeholder="Số liên hệ khi giao" autocomplete="off" class="form-control" required>
+            </div>
+            <div class="trip-wide" data-address hidden="@pickup"><label asp-for="Address" class="form-label"></label>
+                <input asp-for="Address" class="form-control" required="@(!pickup)" maxlength="250" placeholder="Số nhà, đường, phường/xã…">
+            </div>
+            <div class="trip-wide" data-pickup hidden="@(!pickup)"><span class="form-label">Điểm nhận tại kho</span>
+                <p>@s.Warehouse · @s.WarehouseAddress</p>
+            </div>
+            <div class="trip-wide" data-carrier hidden="@(Model.Method!="CARRIER")"><label asp-for="Carrier" class="form-label"></label>
+                <input asp-for="Carrier" maxlength="120" class="form-control" required="@(Model.Method=="CARRIER")">
+            </div>
+            <div class="trip-wide"><label asp-for="Note" class="form-label"></label> <span class="form-text">(nếu có)</span>
+                <input asp-for="Note" class="form-control" maxlength="400" placeholder="Ví dụ, gọi trước khi đến 15 phút">
+            </div>
+        </div>
+    </section>
+    <section aria-labelledby="lines-title">
+        <div class="trip-row">
+            <h2 id="lines-title">Hàng giao đợt này</h2>
+            <label class="trip-all"><input type="checkbox" class="form-check-input" data-all checked="@full"> Giao toàn bộ phần còn lại</label>
+        </div>
+        @if(Model.Confirmed){<p class="form-text">Cột đã phân chỉ tính các đợt khác. Lưu thay đổi sẽ thay thế số lượng của đợt này.</p>}
+        <table class="table align-middle trip-lines" aria-labelledby="lines-title">
+            <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Đơn vị</th><th scope="col">Đã xuất</th><th scope="col">Đã phân</th><th scope="col">Còn lại</th><th scope="col">Giao lần này</th></tr></thead>
+            <tbody>
+            @for(int i=0;i<Model.SourceLines.Count;i++){
+                var line=Model.SourceLines[i];
+                <tr>
+                    <th scope="row">@line.Product <small>Ô @line.Location</small>
+                        <input asp-for="Lines[i].ExportDetailId" type="hidden">
+                    </th>
+                    <td data-label="Đơn vị">@line.Unit</td>
+                    <td data-label="Đã xuất">@InputNumbers.Display(line.Quantity)</td>
+                    <td data-label="Đã phân">@InputNumbers.Display(line.Allocated)</td>
+                    <td data-label="Còn lại"><strong>@InputNumbers.Display(line.Remaining)</strong></td>
+                    <td data-label="Giao lần này">
+                        <input asp-for="Lines[i].Quantity" type="number" min="0" max="@InputNumbers.Input(line.Remaining)" step="1" required
+                               readonly="@(line.Remaining==0)" class="form-control" aria-label="Số giao dòng @(i+1)" data-qty aria-describedby="qty-error-@i">
+                        <small id="qty-error-@i" class="text-danger" aria-live="polite"></small>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <p class="form-text mb-0" role="status" data-summary></p>
+    </section>
+    <footer class="trip-row">
+        <span class="form-text" data-next></span>
+        <div class="trip-actions">
+            @if(!Model.Confirmed){<button class="btn btn-outline-secondary" type="submit" name="intent" value="draft" formnovalidate>Lưu nháp</button>}
+            <button class="btn btn-primary" type="submit" name="intent" value="confirm"><ui-icon name="save" />@(Model.Confirmed?"Lưu thay đổi":"Xác nhận đợt giao")</button>
+        </div>
+    </footer>
+</form>
+@section Scripts {<script src="~/js/delivery.js" asp-append-version="true"></script>}
+
+

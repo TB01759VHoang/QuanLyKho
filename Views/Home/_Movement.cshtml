@@ -1,0 +1,53 @@
+@using System.Globalization
+@model DashboardModel
+@{
+    var activity=Model.Activity!;
+    var days=activity.Days;
+    var start=days[0].Date;
+    var end=days[^1].Date;
+    var highest=Math.Max(days[^1].Incoming,days[^1].Outgoing);
+    var step=Math.Max(1,(int)Math.Ceiling(highest/4.0));
+    string Num(double value)=>value.ToString("0.##",CultureInfo.InvariantCulture);
+    string X(int i)=>Num(600.0*i/(days.Length-1));
+    string Y(int count)=>Num(200.0-50.0*count/step);
+    string PathFor(bool incoming)=>string.Join(" ",days.Select((day,i)=>$"{X(i)},{Y(incoming?day.Incoming:day.Outgoing)}"));
+}
+<section class="panel dash-chart movement" aria-labelledby="flow-title">
+    <header><h2 id="flow-title">Nhập và xuất lũy kế</h2>
+        <nav class="date-range" aria-label="Khoảng thời gian ghi sổ">
+        @foreach(int n in new[]{7,30,90}){
+            <a asp-action="Index" asp-route-warehouseId="@Model.WarehouseId" asp-route-days="@n" aria-current="@(n==days.Length?"true":null)">@n ngày</a>
+        }
+        </nav>
+    </header>
+    <div class="flow-key">
+        <span><i class="flow-in"></i>Nhập <b>@days[^1].Incoming</b></span>
+        <span><i class="flow-out"></i>Xuất <b>@days[^1].Outgoing</b></span>
+        <span>Đơn vị tính · phiếu</span>
+    </div>
+    @if(highest==0){
+        <p class="chart-empty">Không có phiếu nhập mua, xuất bán hay xuất nội bộ đã ghi sổ trong @days.Length ngày qua.</p>
+    }else{
+        <div class="flow-plot" data-flow>
+            <div class="flow-scale" aria-hidden="true">@for(int i=4;i>=0;i--){<span>@(step*i)</span>}</div>
+            <div class="flow-field">
+                <svg viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="flow-grid" d="M0 0H600 M0 50H600 M0 100H600 M0 150H600 M0 200H600" />
+                    @foreach(bool isIn in new[]{false,true}){
+                        var points=PathFor(isIn);
+                        <polygon class="@(isIn?"flow-in":"flow-out")" points="0,200 @points 600,200" opacity=".065"/>
+                        <polyline class="flow-line @(isIn?"flow-in":"flow-out")" points="@points"/>
+                    }
+                    <line class="flow-cursor" x1="600" x2="600" y1="0" y2="200" />
+                </svg>
+                <input type="range" min="0" max="@(days.Length-1)" value="@(days.Length-1)" step="1" aria-label="Xem lũy kế đến từng ngày"
+                    data-series="@System.Text.Json.JsonSerializer.Serialize(days.Select(d=>new[]{d.Date.ToString("dd/MM"),d.Incoming.ToString(),d.Outgoing.ToString()}))" />
+                <div class="flow-dates" aria-hidden="true">
+                    @for(int i=0;i<=4;i++){<span>@days[(int)Math.Round((days.Length-1)*i/4.0)].Date.ToString("dd/MM")</span>}
+                </div>
+            </div>
+        </div>
+        <output class="flow-readout">Đến @end.ToString("dd/MM") · Nhập @days[^1].Incoming · Xuất @days[^1].Outgoing</output>
+    }
+    <footer>Nhập mua, xuất bán và xuất nội bộ từ @start.ToString("dd/MM") đến @end.ToString("dd/MM/yyyy").</footer>
+</section>

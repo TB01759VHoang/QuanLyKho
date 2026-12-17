@@ -1,0 +1,36 @@
+@model DashboardModel
+@{
+    var counts=(Dictionary<string,int>)ViewData["StockBands"]!;
+    var bands=new[]{("SAFETY","Dưới an toàn"),("MIN","Dưới tối thiểu"),("OK","Trong ngưỡng"),("MAX","Vượt tối đa"),("UNSET","Chưa đặt ngưỡng")};
+    var total=counts.Values.Sum();
+    var offset=0;
+    string Pct(int n)=>(100.0*n/Math.Max(total,1)).ToString("0.######",System.Globalization.CultureInfo.InvariantCulture);
+}
+<section class="panel dash-chart stock-overview" aria-labelledby="ring-title">
+    <header><h2 id="ring-title">Tình hình tồn kho</h2>
+        <a asp-controller="Supply" asp-action="Index" asp-route-warehouseId="@Model.WarehouseId">Bổ sung <ui-icon name="arrow" /></a>
+    </header>
+    <div class="stock-ring-body">
+        <div class="stock-ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="48" stroke="var(--line)"/>
+                @foreach(var (key,label) in bands){
+                    var n=counts.GetValueOrDefault(key);
+                    if(n==0)continue;
+                    <circle cx="60" cy="60" r="48" pathLength="100" class="slice-@key"
+                        stroke-dasharray="@Pct(n) @Pct(total-n)" stroke-dashoffset="@Pct(-offset)"/>
+                    offset+=n;
+                }
+            </svg>
+            <div><b>@total</b><span>@(Model.WarehouseId.HasValue?"Sản phẩm":"Cặp hàng – kho")</span></div>
+        </div>
+        <div class="ring-key">
+            @foreach(var (key,label) in bands){
+                <a asp-controller="Supply" asp-action="Index" asp-route-warehouseId="@Model.WarehouseId" asp-route-status="@key" data-band="@key">
+                    <i class="band-@key"></i><span>@label</span><strong>@counts.GetValueOrDefault(key)</strong>
+                </a>
+            }
+        </div>
+    </div>
+    <footer>@(total==0?"Chưa có sản phẩm trong phạm vi này.":"Tính theo lượng đủ điều kiện xuất hiện tại. Mỗi sản phẩm được tính một lần tại từng kho.")</footer>
+</section>

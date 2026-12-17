@@ -1,0 +1,23 @@
+@{
+    bool supply=ViewData["Kind"] as string=="SUPPLY";
+    ViewData["Title"]=supply?"Đề xuất bổ sung hàng":"Báo sai lệch ghi sổ";
+    var stores=(Warehouse[])ViewData["Stores"]!;
+    var products=ViewData["Options"] as List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>;
+}
+<a asp-action="Index">Công việc của tôi</a>
+<h1 class="my-3">@ViewData["Title"]</h1>
+@if(stores.Length==0){<p>Bạn cần được phân công kho trước khi gửi.</p>}else{
+<form asp-action="New" method="post" class="panel work-form">
+<input type="hidden" name="kind" value="@ViewData["Kind"]">
+<p>@(supply?"Bộ phận mua hàng sẽ kiểm tra đề xuất trước khi đặt hàng.":"Quản lý kho sẽ kiểm tra chứng từ. Số dư chỉ thay đổi khi chốt điều chỉnh.")</p>
+<label class="d-block mb-3">Kho<select class="form-select" required name="warehouseId">
+@if(stores.Length>1){<option value="">Chọn kho</option>}
+@foreach(var w in stores){<option value="@w.WarehouseId" selected="@(stores.Length==1||ViewData["WarehouseId"] as int?==w.WarehouseId)">@w.WarehouseName</option>}</select></label>
+@if(supply){
+    <label class="d-block mb-3">Sản phẩm và đơn vị<select class="form-select" name="productId" required><option value="">Chọn sản phẩm</option>
+    @foreach(var p in products!){<option value="@p.Value" selected="@p.Selected">@p.Text</option>}</select></label>
+    <label class="d-block mb-3">Số lượng đề xuất<input class="form-control" type="number" name="quantity" min="1" max="2147483647" required></label>
+}else{<label class="d-block mb-3">Mã ghi sổ<input class="form-control" type="number" min="1" name="postingId" value="@ViewData["PostingId"]" required></label>}
+<label class="d-block mb-3">@(supply?"Lý do cần bổ sung":"Sản phẩm, số lệch và căn cứ đối chiếu")<textarea rows="3" name="reason" maxlength="400" class="form-control" required></textarea></label>
+<button class="btn btn-primary">@(supply?"Gửi cho mua hàng":"Gửi quản lý kho")</button>
+</form>}

@@ -1,0 +1,64 @@
+@model QuanLyKho.Controllers.BookPage
+@{ViewData["Title"]="Sổ đối soát";var wh=Model.WarehouseId;var manage=Access.Can(User,Access.ApproveCount);}
+<h1>Sổ đối soát</h1>
+<p>Chọn một mã ghi sổ để xem chi tiết. Số dương là hàng vào, số âm là hàng ra.</p>
+@if(ViewData["Totals"] is Dictionary<string,int> totals){
+<section class="panel mb-3"><h2 class="h5">Báo cáo ghi sổ 30 ngày</h2>
+@foreach(var pair in totals.OrderByDescending(x=>x.Value)){<p class="mb-1">@HistoryList.Label(pair.Key) · <strong>@pair.Value lượt</strong></p>}
+@if(totals.Count==0){<p>Chưa có lượt ghi sổ.</p>}
+<a asp-action="Index" asp-route-warehouseId="@wh">Mở toàn bộ sổ</a></section>}
+@if(Access.Can(User,Access.Audit)&&Access.Can(User,Access.ViewPrices)){<p><a asp-controller="Valuation" asp-action="Index" asp-route-warehouseId="@wh">Giá trị tồn tham khảo</a></p>}
+<p>@Model.Warehouses.Single(w=>w.WarehouseId==wh).WarehouseName · Giờ Việt Nam · @(Model.ClosedUntil.HasValue?"Đã khóa đến "+WarehouseTime.Day(Model.ClosedUntil.Value.AddTicks(-1)).ToString("dd/MM/yyyy"):"Chưa chốt kỳ")</p>
+<form method="get" class="panel row g-2 align-items-end mb-3">
+@if(ViewData["Totals"]!=null){<input type="hidden" name="report" value="true">}
+<label class="col-md">Kho<select class="form-select" name="warehouseId">@foreach(var w in Model.Warehouses){<option value="@w.WarehouseId" selected="@(w.WarehouseId==wh)">@w.WarehouseName</option>}</select></label>
+<label class="col-md">Ca<select class="form-select" name="shift"><option value="">Tất cả</option>@foreach(var s in Model.Shifts){<option value="@s.ShiftId" selected="@(s.ShiftId==Model.Shift)">@s.Code · @WarehouseTime.Format(s.StartsAt) – @WarehouseTime.Format(s.EndsAt)</option>}</select></label>
+<label class="col-md">Mã ghi sổ<input class="form-control" name="postingId" value="@Model.Posting" type="number" min="1"></label>
+<div class="col-md-auto"><button class="btn btn-primary">Xem sổ</button></div></form>
+@if(manage){
+<details class="panel mb-3"><summary>Khai báo ca trực</summary>
+<form asp-action="Shift" method="post" class="row g-2 align-items-end">
+<input type="hidden" name="warehouseId" value="@wh">
+<label class="col-md">Mã ca<input class="form-control" name="code" required maxlength="40"></label>
+<label class="col-md">Bắt đầu<input class="form-control" type="datetime-local" name="starts" required></label>
+<label class="col-md">Kết thúc<input class="form-control" type="datetime-local" name="ends" required></label>
+<div class="col-md-auto"><button class="btn btn-outline-primary"><ui-icon name="save" />Lưu ca</button></div></form>
+<p class="form-text">Giao dịch đúng giờ kết thúc thuộc ca kế tiếp. Lọc theo ca vẫn giữ nguyên ngày ghi sổ.</p></details>}
+@if(User.IsInRole(Access.Admin)){
+<details class="panel mb-3"><summary>Chốt sổ kho</summary>
+<form asp-action="Close" method="post" class="row g-2 align-items-end" data-confirm="Khóa sổ qua hết ngày đã chọn? Sau khi chốt chỉ được điều chỉnh ở kỳ sau.">
+<input name="warehouseId" type="hidden" value="@wh">
+<label class="col-md">Đến hết ngày<input type="date" class="form-control" name="through" required max="@WarehouseTime.Today.AddDays(-1).ToString("yyyy-MM-dd")"></label>
+<label class="col-md">Căn cứ chốt sổ<input class="form-control" name="reason" maxlength="250" required></label>
+<div class="col-md-auto"><button class="btn btn-outline-danger">Khóa kỳ</button></div></form></details>}
+@if(Model.Corrections.Length>0){
+<section class="panel mb-3"><h2 class="h5">Điều chỉnh kỳ sau</h2>
+@foreach(var r in Model.Corrections){
+<p>#@r.CorrectionId · Nguồn <a asp-action="Index" asp-route-warehouseId="@wh" asp-route-postingId="@r.SourcePosting">#@r.SourcePosting</a> · @r.Code · @r.Bin · @r.Delta · @r.Requester · @r.Reason</p>
+@if(r.PostingId!=null){<p>Ghi sổ #@r.PostingId · @WarehouseTime.Format(r.PostedAt!.Value)</p>}
+else if(Access.Can(User,Access.PostCount)&&User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value!=r.Actor.ToString()){
+<form asp-action="Apply" asp-route-id="@r.CorrectionId" method="post" data-confirm="Xác nhận điều chỉnh trong kỳ đang mở?"><button class="btn btn-outline-primary">Duyệt và ghi sổ kỳ này</button></form>}
+else{<p>Chờ người duyệt độc lập</p>}}
+</section>}
+@if(Model.Entries.Length==0){<p>Không có chứng từ phù hợp.</p>}
+@foreach(var posting in Model.Entries.GroupBy(x=>x.PostingId)){
+var first=posting.First();
+<details class="ledger-entry" open="@Model.Posting.HasValue">
+<summary><strong>#@posting.Key · @HistoryList.Label(first.ChangeType)</strong> · @WarehouseTime.Format(first.ChangedAt) · @first.Name · @posting.Count() dòng</summary>
+@if(Access.Can(User,Access.Audit)){<a class="btn btn-link" asp-controller="Work" asp-action="New" asp-route-kind="VARIANCE" asp-route-warehouseId="@wh" asp-route-postingId="@posting.Key">Báo sai lệch mã #@posting.Key</a>}
+<div class="table-responsive"><table class="table"><thead><tr><th>Ghi sổ</th><th>Giờ</th><th>Sản phẩm và ô</th><th>Thay đổi</th><th>Người ghi</th></tr></thead><tbody>
+@foreach(var l in posting){
+<tr><th>#@l.PostingId · @HistoryList.Label(l.ChangeType)</th><td>@WarehouseTime.Format(l.ChangedAt)</td><td>@l.Product · @l.Bin</td><td>@l.QuantityChange.ToString("0.##")</td><td>@l.Name</td></tr>
+@if(manage&&l.ChangedAt<Model.ClosedUntil){
+<tr><td colspan="5"><details><summary>Đề nghị điều chỉnh #@l.PostingId</summary>
+<form asp-action="Propose" method="post" class="d-flex flex-wrap gap-2 align-items-end">
+<input type="hidden" name="source" value="@l.PostingId"><input type="hidden" name="warehouseId" value="@wh">
+<input type="hidden" name="bin" value="@l.LocationId"><input type="hidden" name="product" value="@l.ProductId">
+<input type="hidden" name="attempt" value="@Guid.NewGuid()">
+<label>Chênh lệch có dấu<input class="form-control" type="number" name="delta" step="1" required></label>
+<label>Biên bản và lý do<input class="form-control" name="reason" required maxlength="250"></label>
+<button class="btn btn-outline-secondary">Gửi duyệt</button></form></details></td></tr>}}
+</tbody></table></div></details>}
+<nav class="d-flex gap-3" aria-label="Trang sổ">
+@foreach(var i in new[]{Model.Page-1,Model.Page,Model.Page+1}.Where(p=>p>=1&&p<=Model.Pages)){
+<a asp-action="Index" asp-route-warehouseId="@wh" asp-route-shift="@Model.Shift" asp-route-postingId="@Model.Posting" asp-route-report="@(ViewData["Totals"]!=null?"true":null)" asp-route-page="@i" aria-current="@(i==Model.Page?"page":null)">Trang @i</a>}</nav>

@@ -1,0 +1,36 @@
+@using QuanLyKho.Controllers
+@model PurchaseDetails
+@if(ViewData["History"] is List<SupplierEvent> history && Model.Order.Status is "APPROVED" or "PARTIAL" or "COMPLETED"){
+var buyer=Access.Can(User,Access.PurchaseWrite);
+var receiver=Access.Can(User,Access.Receive);
+var approver=Access.Can(User,Access.ApprovePurchase);
+<section class="panel my-3"><h2 class="h5">Lịch giao và ngoại lệ</h2>
+<p class="form-text">Tính theo đơn vị gốc. Hàng dư để riêng chờ quyết định, chưa được nhập theo đơn này. Hàng hẹn về chưa được tính vào tồn.</p>
+@foreach(var l in Model.Lines){
+var events=history.Where(h=>h.OrderDetailId==l.Id).ToArray();
+<details class="mb-2"><summary>@l.Product · Còn cần đạt @InputNumbers.Display(l.Remaining) · Đang kiểm @InputNumbers.Display(l.Waiting) @if(l.Closed>0){<strong> · Đã dừng @InputNumbers.Display(l.Closed)</strong>}</summary>
+@foreach(var h in events){
+var label=h.Step switch{"CLOSE"=>"Đóng phần còn lại","EXCESS"=>"Giao dư","PROMISE"=>"Hẹn giao","SEND_BACK"=>"Trả ngay",_=>"Chờ đơn bổ sung"};
+<p class="mt-2">@label · @InputNumbers.Display(h.Quantity) @h.DueOn?.ToString("dd/MM/yyyy") · @h.UserName · @h.Note @if(h.Delivered>0){<span> · Đã nhận đạt @InputNumbers.Display(h.Delivered)</span>} @(h.SupersededBy!=null?"· Đã xử lý":"")</p>
+@if(buyer&&h.Step=="EXCESS"&&h.SupersededBy==null){
+<form asp-action="Follow" asp-route-id="@Model.Order.PurchaseOrderId" method="post" class="d-flex flex-wrap gap-2">
+<input type="hidden" name="line" value="@l.Id"><input type="hidden" name="replace" value="@h.EntryId"><input type="hidden" name="quantity" value="@InputNumbers.Input(h.Quantity)">
+<label>Biên bản xử lý hàng dư<input name="note" class="form-control" required maxlength="300"></label>
+<button name="step" value="SEND_BACK" class="btn btn-outline-secondary">Trả ngay</button>
+<button name="step" value="EXTRA_PO" class="btn btn-outline-primary">Chờ duyệt đơn bổ sung</button></form>}}
+@if(receiver||l.Remaining>0&&(buyer||approver)){
+<form asp-action="Follow" asp-route-id="@Model.Order.PurchaseOrderId" method="post" class="row g-2 mt-1 align-items-end">
+<input type="hidden" name="line" value="@l.Id">
+<label class="col-md-3">Số lượng<input type="number" class="form-control" min="1" step="1" name="quantity" required></label>
+@if(buyer&&l.Remaining>0){
+<label class="col-md-3">Ngày hẹn<input class="form-control" type="date" name="due" min="@WarehouseTime.Today.ToString("yyyy-MM-dd")"></label>
+<label class="col-md-3">Lịch cần đổi<select class="form-select" name="replace"><option value="">Tạo lịch mới</option>
+@foreach(var h in events.Where(e=>e.Step=="PROMISE"&&e.SupersededBy==null)){<option value="@h.EntryId">@h.DueOn?.ToString("dd/MM") · @h.Quantity</option>}</select></label>}
+<label class="col-md">Căn cứ hoặc người xác nhận<input class="form-control" name="note" required maxlength="300"></label>
+<div class="d-flex gap-2 flex-wrap">
+@if(buyer&&l.Remaining>0){<button name="step" value="PROMISE" class="btn btn-outline-primary"><ui-icon name="save" />Lưu lịch giao</button>}
+@if(receiver){<button name="step" value="EXCESS" class="btn btn-outline-secondary">Báo giao dư</button>}
+@if(approver&&l.Remaining>0&&l.Waiting==0){<button name="step" value="CLOSE" class="btn btn-outline-danger" data-confirm="Dừng nhận toàn bộ phần còn lại của dòng này?">Dừng nhận @InputNumbers.Display(l.Remaining) còn lại</button>}
+</div></form>}
+</details>}
+</section>}

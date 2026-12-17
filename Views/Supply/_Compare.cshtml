@@ -1,0 +1,53 @@
+@using QuanLyKho.Controllers
+@model (SupplyRow Row,SupplyComparisons Board)
+@{
+var r=Model.Row;
+var board=Model.Board;
+var stores=board.Locations.Where(x=>x.ProductId==r.ProductId&&x.WarehouseId!=r.WarehouseId).ToArray();
+var need=Math.Max(0,r.Target-r.Projected);
+var offers=board.Vendors.Where(v=>v.ProductId==r.ProductId).Take(3).ToArray();
+var tasks=board.Tasks.Where(t=>t.WarehouseId==r.WarehouseId&&t.ProductId==r.ProductId).ToArray();
+}
+@if(stores.Length>0){
+<details class="mt-2"><summary>Đối chiếu kho khác</summary>
+<p>Điều chuyển cần kho nguồn đồng ý và thời gian vận chuyển. Hàng trên đường chưa sẵn sàng tại kho nhận.</p>
+@foreach(var s in stores){
+<p>@s.WarehouseCode · Khả dụng @InputNumbers.Display(s.Available) · Ngưỡng @InputNumbers.Display(s.Minimum) · Còn @InputNumbers.Display(s.Available-need) nếu chuyển @InputNumbers.Display(need) @r.UnitName
+@if(s.Available-need<s.Minimum){<strong class="text-danger">Dưới ngưỡng</strong>}
+@if(Access.Can(User,Access.Transfer)&&need>0&&s.Available>0){<a asp-controller="Transfers" asp-action="Create" asp-route-fromWarehouseId="@s.WarehouseId" asp-route-toWarehouseId="@r.WarehouseId">Lập điều chuyển</a>}</p>}
+</details>}
+@foreach(var p in board.Open.Where(p=>p.ProductCode==r.ProductCode&&p.WarehouseId==r.WarehouseId)){
+<p><a asp-controller="Purchases" asp-action="Details" asp-route-id="@p.PurchaseOrderId">@p.OrderCode</a> · Cần nhận đạt @InputNumbers.Display(p.Remaining) · Đang kiểm @InputNumbers.Display(p.Waiting) · Lỗi @InputNumbers.Display(p.Bad)</p>}
+@if(offers.Length>0&&need>0){
+<details class="mt-2"><summary>So sánh báo giá cho @InputNumbers.Display(need) @r.UnitName</summary>
+<div class="table-responsive"><table class="table"><thead><tr><th>Nguồn</th><th>Thời gian giao</th><th>Giá mỗi @r.UnitName</th><th>Đặt</th><th>Dư</th><th>Tổng tiền</th></tr></thead><tbody>
+@foreach(var v in offers){
+var buy=v.Buy(need);
+<tr><td>@v.SupplierName
+@if(Access.Can(User,Access.PurchaseWrite)&&r.Suggested>0){<a asp-controller="Purchases" asp-action="Create" asp-route-planWarehouse="@r.WarehouseId" asp-route-planProduct="@r.ProductId" asp-route-supplierId="@v.SupplierId">Chọn nguồn</a>}</td><td>@(v.Days==null?"Chưa hẹn":WarehouseTime.Today.AddDays(v.Days.Value).ToString("dd/MM/yyyy"))</td><td>@v.PurchasePrice.ToString("N0")</td><td>@InputNumbers.Display(buy)</td><td>@InputNumbers.Display(buy-need)</td><td>@((buy*v.PurchasePrice).ToString("N0")) ₫</td></tr>}
+</tbody></table></div></details>}
+@foreach(var task in tasks.Where(t=>t.Accepted==null).Concat(tasks.Where(t=>t.Accepted!=null).Take(1))){
+<p class="mt-2 mb-1">@task.UserName · @task.Reason · @(task.Accepted==null?"Đang xử lý":task.Accepted==true?"Đã xác nhận":"Từ chối")</p>
+@if(task.Kind=="RULE"){<p>An toàn / tối thiểu / mục tiêu / tối đa<br>@InputNumbers.Display(task.PreviousSafety) / @InputNumbers.Display(task.PreviousMinimum) / @InputNumbers.Display(task.PreviousTarget) / @(task.PreviousMaximum?.ToString("0")??"chưa đặt") → @InputNumbers.Display(task.Safety) / @InputNumbers.Display(task.Minimum) / @InputNumbers.Display(task.Target) / @(task.Maximum?.ToString("0")??"chưa đặt") · @(task.Enabled?"Bật":"Tắt")</p>}
+@if(task.Accepted==null&&(task.Kind=="SOURCE"?Access.Can(User,Access.PurchaseWrite):Access.Can(User,Access.ManageCatalog)&&Access.Can(User,Access.ApprovePurchase))){
+<form asp-action="Decide" asp-route-id="@task.ActionId" method="post" class="d-flex gap-2">
+<button class="btn btn-outline-primary" name="decision" value="yes">@(task.Kind=="SOURCE"?"Đã có nguồn":"Duyệt ngưỡng")</button>
+<button class="btn btn-outline-danger" name="decision" value="no">Từ chối</button></form>}}
+@if(r.SupplierId==null&&!tasks.Any(t=>t.Kind=="SOURCE"&&t.Accepted==null)){
+<form asp-action="Propose" method="post" class="d-flex gap-2 flex-wrap align-items-end mt-2">
+<input type="hidden" name="warehouseId" value="@r.WarehouseId"><input type="hidden" name="productId" value="@r.ProductId">
+<label>Người liên hệ và nhu cầu<input required class="form-control" maxlength="250" name="reason"></label>
+<button name="kind" value="SOURCE" class="btn btn-outline-primary">Nhận tìm nguồn</button>
+@if(Access.Can(User,Access.CatalogRead)){<a asp-controller="Products" asp-action="Index" asp-route-search="@r.ProductCode">Mở sản phẩm @r.ProductCode</a>}</form>}
+@if(!tasks.Any(t=>t.Kind=="RULE"&&t.Accepted==null)){
+<details class="mt-2"><summary>Đề nghị quản lý đổi ngưỡng</summary>
+<form asp-action="Propose" method="post" class="row g-2 mt-1 align-items-end">
+<input type="hidden" name="warehouseId" value="@r.WarehouseId"><input type="hidden" name="productId" value="@r.ProductId">
+<p class="form-text">@StockBand.Help</p>
+<label class="col-sm-3">An toàn<input class="form-control" type="number" name="safety" min="0" step="1" value="@InputNumbers.Input(r.Limits?.Safety??0)" required></label>
+<label class="col-sm-3">Tối thiểu<input class="form-control" type="number" name="minimum" min="0" step="1" value="@InputNumbers.Input(r.Minimum)" required></label>
+<label class="col-sm-3">Mục tiêu<input class="form-control" type="number" name="target" min="0" step="1" value="@InputNumbers.Input(r.Target)" required></label>
+<label class="col-sm-3">Tối đa<input class="form-control" type="number" name="maximum" min="0" step="1" value="@(r.Limits?.Maximum is decimal max?InputNumbers.Input(max):null)" placeholder="Chưa đặt"></label>
+<label class="col-md"><input name="enabled" type="checkbox" value="true" checked="@r.Enabled"> Bật đề xuất</label>
+<label class="col-md">Lý do<input class="form-control" name="reason" required maxlength="250"></label>
+<div class="col-md-auto"><button class="btn btn-outline-primary" name="kind" value="RULE">Gửi duyệt</button></div></form></details>}

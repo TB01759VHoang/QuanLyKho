@@ -1,0 +1,43 @@
+/* Shared document presentation; workflow permissions and form binding stay in the views. */
+.stock-document {min-width:0;}
+.stock-document-heading {align-items:flex-start;}
+.stock-document-heading h1 {letter-spacing:-.035em;}
+.stock-document-heading .code {font-size:inherit;overflow-wrap:anywhere;}
+.stock-document-heading>.btn {flex-shrink:0;}
+.stock-document-reference {max-width:28rem;margin-bottom:28px;}
+.stock-document-section-heading {margin-bottom:20px;}
+.stock-document-section-heading h2,.stock-document-section-title {font-size:18px;line-height:1.4;font-weight:600;letter-spacing:-.02em;margin:0 0 8px;}
+.stock-document-section-heading p {max-width:72ch;margin:0;color:var(--muted);font-size:14px;line-height:1.6;}
+.stock-document-meta {display:flex;flex-wrap:wrap;gap:16px 40px;margin:0 0 24px;}
+.stock-document-meta>div {min-width:0;max-width:100%;}
+.stock-document-meta dt {font-size:13px;font-weight:500;color:var(--muted);margin-bottom:6px;}
+.stock-document-meta dd {font-size:15px;margin:0;overflow-wrap:anywhere;}
+.stock-document-meta .status-badge {font-size:12px;}
+.stock-document .table-responsive {margin-bottom:0;}
+.stock-document-lines {font-size:14px;}
+.stock-document-lines thead th {font-size:12px;color:var(--muted);}
+.stock-document-lines tbody th {font-weight:550;line-height:1.6;}
+.stock-document-lines th:first-child {width:34%;}
+.stock-document .stock-quantity {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.stock-document-lines .form-control {font-size:15px;}
+.stock-document-lines .form-select {font-size:14px;}
+.stock-document-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:20px;}
+.stock-document-toolbar form {margin:0;}
+.stock-document-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:12px;padding-top:20px;margin-top:20px;border-top:1px solid var(--line);}
+.stock-document-posting p {max-width:72ch;font-size:14px;color:var(--muted);margin:0 0 16px;}
+.stock-document-posting-inline {margin-top:24px;padding-top:24px;border-top:1px solid var(--line);}
+
+@media screen and (max-width:991.98px) {
+ .stock-document-heading {gap:16px;}
+ .stock-document-heading h1 {font-size:25px;overflow-wrap:anywhere;}
+ .stock-document-heading>.btn {align-self:flex-start;}
+ .stock-document-reference {max-width:none;margin-bottom:24px;}
+ .stock-document-meta {gap:16px 24px;}
+ .stock-document-lines .form-control,.stock-document-lines .form-select {font-size:16px;min-height:48px;}
+ .stock-document-lines.mobile-card-table th:first-child {width:auto;}
+ .stock-document .mobile-card-table .stock-quantity {text-align:left;white-space:normal;}
+ .stock-document-toolbar {gap:10px;}
+ .stock-document-toolbar>* {flex:1 1 160px;}
+ .stock-document-toolbar form>.btn {width:100%;}
+ .stock-document-actions>.btn,.stock-document-posting form>.btn {width:100%;min-height:48px;}
+}

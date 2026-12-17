@@ -1,0 +1,38 @@
+@model LotReceiptPage
+@{ViewData["Title"]="Phân bổ nhập theo lô";var preview=Model.Preview;int index=0;}
+<a asp-controller="Imports" asp-action="Details" asp-route-id="@Model.Id">Về phiếu nhập</a>
+<h1 class="mt-3">Phân bổ nhập theo lô</h1>
+@await Html.PartialAsync("_Notice")
+<p>Biên bản kiểm hàng @preview.Sources.ImportCheckId · bản phân bổ @preview.Revision. Tổng đạt và lỗi của từng dòng phải khớp biên bản mới nhất. Số lượng dưới đây dùng đơn vị cơ sở.</p>
+<form asp-action="SaveReceipt" asp-route-id="@Model.Id" method="post" data-lot-receipt>
+<input type="hidden" name="RequestId" value="@Guid.NewGuid()">
+<input type="hidden" name="ExpectedRevision" value="@preview.Revision">
+<input type="hidden" name="InspectionId" value="@preview.Sources.ImportCheckId">
+@foreach(var source in preview.Sources.Lines)
+{
+    var saved=preview.Allocations.Where(x=>x.ImportDetailId==source.ImportDetailId).ToArray();
+    var rows=saved.Length>0?saved:new[]{new QuanLyKho.Models.LotReceiptInput(source.ImportDetailId,"",null,null,0,0)};
+    <section class="panel mb-3" data-lot-group="@source.ImportDetailId">
+        <h2 class="h4">@Model.Products.GetValueOrDefault(source.ProductId)</h2>
+        <p>Đạt @source.GoodBaseQuantity.ToString("0.##") · lỗi @source.BadBaseQuantity.ToString("0.##") · hệ số nhận @source.ReceivingFactor.ToString("0.####"). @(source.ExpiryRequired?"Bắt buộc hạn dùng.":"Hạn dùng theo nhãn hàng.")</p>
+        <div class="table-responsive"><table class="table"><thead><tr><th>Mã lô</th><th>Ngày sản xuất</th><th>Hạn dùng</th><th>Đạt</th><th>Lỗi</th><th>Thao tác</th></tr></thead><tbody>
+        @foreach(var row in rows)
+        {
+            var n=index++;
+            <tr data-lot-row>
+                <td><input type="hidden" name="Lines[@n].ImportDetailId" value="@source.ImportDetailId"><input type="hidden" name="Lines[@n].QuantityBasis" value="BaseUnit"><label class="visually-hidden" for="lot-code-@n">Mã lô</label><input id="lot-code-@n" name="Lines[@n].LotCode" value="@row.LotCode" maxlength="80" class="form-control" required></td>
+                <td><label class="visually-hidden" for="lot-made-@n">Ngày sản xuất</label><input id="lot-made-@n" name="Lines[@n].ManufactureDate" value="@row.ManufactureDate?.ToString("yyyy-MM-dd")" type="date" class="form-control"></td>
+                <td><label class="visually-hidden" for="lot-expiry-@n">Hạn dùng</label><input id="lot-expiry-@n" name="Lines[@n].ExpiryDate" value="@row.ExpiryDate?.ToString("yyyy-MM-dd")" type="date" class="form-control" required="@source.ExpiryRequired"></td>
+                <td><label class="visually-hidden" for="lot-good-@n">Số đạt</label><input id="lot-good-@n" name="Lines[@n].GoodQuantity" value="@row.GoodQuantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" type="number" min="0" step="1" class="form-control" required></td>
+                <td><label class="visually-hidden" for="lot-bad-@n">Số lỗi</label><input id="lot-bad-@n" name="Lines[@n].BadQuantity" value="@row.BadQuantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" type="number" min="0" step="1" class="form-control" required></td>
+                <td><button type="button" class="compact-action trash btn btn-outline-danger" data-lot-remove aria-label="Xóa dòng" title="Xóa dòng"><ui-icon name="trash" /><span class="visually-hidden">Xóa dòng</span></button></td>
+            </tr>
+        }
+        </tbody></table></div>
+        <button type="button" class="btn btn-outline-primary" data-lot-add>Thêm lô cho dòng hàng này</button>
+    </section>
+}
+<p>Lưu phân bổ chưa tăng tồn. Sau khi kiểm tra, ghi sổ tại phiếu nhập gốc.</p>
+<button type="submit" class="btn btn-primary"><ui-icon name="save" />Lưu phân bổ nhập</button>
+</form>
+@section Scripts{<script src="~/js/lot-receipt.js" asp-append-version="true"></script>}

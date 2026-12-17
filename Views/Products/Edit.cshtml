@@ -1,0 +1,43 @@
+@using QuanLyKho.Data
+@model ProductForm
+@{ ViewData["Title"] = Model.Id == 0 ? "Thêm sản phẩm" : "Sửa sản phẩm"; }
+<a asp-action="Index">Danh sách sản phẩm</a>
+<div class="page-heading">
+    <h1 class="mt-3">@ViewData["Title"]</h1>
+    @if(Model.Id != 0 && Access.Can(User, Access.EditListPrice)){<a asp-action="Units" asp-route-id="@Model.Id" class="btn btn-outline-primary">Đơn vị và quy đổi</a>}
+</div>
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="panel mb-3">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="row g-3">
+<div class="col-md-6"><label asp-for="OriginType" class="form-label"></label><select asp-for="OriginType" class="form-select" required><option value="">Chọn nguồn hàng</option>@if(Model.OriginType=="UNKNOWN"){<option value="UNKNOWN">Chưa phân loại — cần cập nhật</option>}<option value="DOMESTIC">Hàng nội địa</option><option value="IMPORTED">Hàng nhập khẩu</option></select><span asp-validation-for="OriginType" class="text-danger"></span></div>
+<div class="col-md-6"><label asp-for="CountryOfOrigin" class="form-label"></label><input asp-for="CountryOfOrigin" class="form-control" maxlength="80" placeholder="Ví dụ: Việt Nam, Nhật Bản"><span asp-validation-for="CountryOfOrigin" class="text-danger"></span><p class="form-text">Nguồn cung nội địa / nhập khẩu được theo dõi riêng với nước sản xuất. Hàng nhập khẩu cần có nước sản xuất.</p></div>
+<div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code><span asp-validation-for="Code" class="text-danger"></span></div>
+<div class="col-md-8"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" required maxlength="150"><span asp-validation-for="Name" class="text-danger"></span></div>
+<div class="col-md-6"><label asp-for="CategoryId" class="form-label"></label><select asp-for="CategoryId" asp-items="Model.Categories" class="form-select" required><option value="">Chọn danh mục</option></select><span asp-validation-for="CategoryId" class="text-danger"></span></div>
+<div class="col-md-6"><label asp-for="UnitId" class="form-label"></label>@if(Model.Id!=0&&!Access.Can(User,Access.EditListPrice)){<input asp-for="UnitId" type="hidden" id="saved-unit">}
+<select asp-for="UnitId" disabled="@(Model.Id!=0&&!Access.Can(User,Access.EditListPrice))" asp-items="Model.Units" class="form-select" required><option value="">Chọn đơn vị</option></select><small class="form-text">g là gram đo khối lượng. Ram dùng cho giấy.</small><span asp-validation-for="UnitId" class="text-danger"></span></div>
+@if(Access.Can(User, Access.EditListPrice)){
+<div class="col-md-6">
+    <label asp-for="ListPrice" class="form-label"></label>
+    <div class="input-group"><input asp-for="ListPrice" type="number" min="1" step="1" class="form-control" required><span class="input-group-text">đ / đơn vị cơ sở</span></div>
+    <span asp-validation-for="ListPrice" class="text-danger"></span>
+</div>
+}
+<div class="col-md-6"><label asp-for="MinStock" class="form-label"></label><input asp-for="MinStock" readonly="@(!Access.Can(User,Access.ApprovePurchase))" type="number" min="0" step="1" class="form-control">@if(Access.Can(User,Access.WarehouseRead)){<small class="form-text">Mức mặc định. <a asp-controller="Supply" asp-action="Index" asp-route-search="@Model.Code">Đặt ngưỡng riêng từng kho</a></small>}<span asp-validation-for="MinStock" class="text-danger"></span></div>
+<div class="col-12"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control" maxlength="500"></textarea></div>
+<div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input"><label asp-for="IsActive" class="form-check-label"></label></div>
+</div><button class="btn btn-primary mt-4" type="submit"><ui-icon name="save" />Lưu sản phẩm</button>
+</form>
+@if(Model.Id != 0){
+<section class="panel"><h2 class="h4">Mã vạch</h2>
+@foreach(var barcode in Model.Barcodes){
+<form asp-action="DeleteBarcode" asp-route-id="@Model.Id" method="post" class="d-flex gap-3 align-items-center mb-2">
+<input type="hidden" name="barcodeId" value="@barcode.ProductBarcodeId"><span>@barcode.Barcode</span><button class="compact-action trash btn btn-outline-danger" type="submit" aria-label="Xóa mã vạch @barcode.Barcode" title="Xóa mã vạch @barcode.Barcode"><ui-icon name="trash" /><span class="visually-hidden">Xóa mã vạch @barcode.Barcode</span></button>
+</form>
+}
+<form asp-action="AddBarcode" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end mt-2">
+<div class="col-sm-8"><label for="barcode" class="form-label">Mã vạch mới</label><input id="barcode" name="barcode" maxlength="60" required class="form-control"></div><div class="col-sm-4"><button class="btn btn-outline-primary" type="submit">Thêm mã vạch</button></div>
+</form></section>
+}
+
+

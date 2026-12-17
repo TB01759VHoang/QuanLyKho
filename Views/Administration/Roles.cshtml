@@ -1,0 +1,11 @@
+@model ListPage<Role>
+@{ViewData["Title"]="Vai trò và quyền";}
+<div class="d-flex gap-3 justify-content-between flex-wrap mb-3"><h1>Vai trò và quyền</h1><a asp-action="Role" class="btn btn-primary">Thêm vai trò</a></div>
+<a asp-controller="Work" asp-action="History">Lịch sử thay đổi quyền</a>
+<section class="panel mt-3">
+<partial name="_TextSearch" model="Model.Filter" /><ul class="list-unstyled mb-0">
+@foreach(var role in Model.Items){<li class="py-2"><a asp-action="Role" asp-route-id="@role.RoleId">@(role.RoleName=="Kế toán đối soát"?"Kế toán kho":role.RoleName)</a></li>}
+</ul><partial name="_ListPagination" model="Model.Filter" /></section>
+
+
+

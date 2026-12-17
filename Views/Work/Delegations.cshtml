@@ -1,0 +1,38 @@
+@model AssignmentLog[]
+@{
+    ViewData["Title"]="Ủy quyền duyệt nội bộ";
+    int me=int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+    var departments=(Department[])ViewData["Departments"]!;
+    var people=(DeskPerson[])ViewData["People"]!;
+}
+<a asp-action="Index">Công việc của tôi</a>
+<h1 class="mt-3">Ủy quyền duyệt nội bộ</h1>
+<p>Chỉ áp dụng cho phiếu đang chờ duyệt cấp phòng. Chọn người cùng phòng hoặc trưởng phòng khác. Người được giao không thể tự duyệt phiếu của mình.</p>
+<form asp-action="Assign" method="post" class="panel mb-3">
+<div class="row g-3">
+<label class="col-md-6">Phòng cần hỗ trợ<select class="form-select" name="department" id="assigned-dept" required>
+@foreach(var d in departments){<option value="@d.DepartmentId">@d.DepartmentName</option>}</select></label>
+<label class="col-md-6">Người duyệt thay<select class="form-select" name="reviewer" required id="assigned-person"><option value="">Chọn người duyệt</option>
+@foreach(var p in people.Where(x=>x.UserId!=me)){<option data-room="@(p.Head?0:p.DepartmentId)" value="@p.UserId">@p.UserName · @p.DepartmentName</option>}</select></label>
+<label class="col-md-6">Bắt đầu (giờ Việt Nam)<input class="form-control" type="date" name="starts" min="@WarehouseTime.Today.ToString("yyyy-MM-dd")" value="@WarehouseTime.Today.ToString("yyyy-MM-dd")" required></label>
+<label class="col-md-6">Thời hạn từ 1 đến 30 ngày<input class="form-control" type="number" min="1" max="30" name="days" value="1" required></label>
+<label class="col-12">Lý do ủy quyền<input class="form-control" name="reason" maxlength="300" required></label>
+</div>
+<p class="form-text">Nếu chọn hôm nay, quyền có hiệu lực ngay. Ngày sau bắt đầu lúc 0 giờ. Quyền hết hiệu lực tự động hoặc khi thu hồi.</p>
+<button class="btn btn-primary">Lưu ủy quyền</button></form>
+<section class="panel"><h2 class="h5">Lịch sử phân công</h2>
+@if(Model.Length==0){<p>Chưa có phân công.</p>}
+@foreach(var d in Model){
+    var active=d.RevokedAt==null&&d.ExpiresAt>DateTime.UtcNow;
+    <div class="work-ticket"><strong>@d.DepartmentName · @d.Owner → @d.Receiver</strong>
+    <p>@WarehouseTime.Format(d.StartsAt) đến @WarehouseTime.Format(d.ExpiresAt) · @d.Reason</p>
+    @if(active){
+        <p>@(d.StartsAt>DateTime.UtcNow?"Chưa bắt đầu":"Đang hiệu lực")</p>
+        @if(User.IsInRole(Access.Admin)||me==d.AssignedBy){
+            <form asp-action="Assign" method="post" data-confirm="Thu hồi ủy quyền này ngay?"><input type="hidden" name="department" value="@d.DepartmentId"><button class="btn btn-outline-danger" name="revoke" value="@d.DelegationId">Thu hồi</button></form>
+        }
+    }else{<span>@(d.RevokedAt.HasValue?"Đã thu hồi · "+d.Revoker+" · "+WarehouseTime.Format(d.RevokedAt.Value):"Đã hết hạn")</span>}
+    </div>
+}
+</section>
+@section Scripts{<script src="~/js/work-delegations.js" asp-append-version="true"></script>}

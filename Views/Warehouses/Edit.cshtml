@@ -1,0 +1,15 @@
+@model WarehouseForm
+@{ ViewData["Title"] = Model.Id==0 ? "Thêm kho" : "Sửa kho"; }
+<h1>@ViewData["Title"]</h1>
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="panel">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="row g-3">
+<div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code><span asp-validation-for="Code" class="text-danger"></span></div>
+<div class="col-md-8"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" required maxlength="120"><span asp-validation-for="Name" class="text-danger"></span></div>
+<div class="col-md-8"><label asp-for="Address" class="form-label"></label><input asp-for="Address" class="form-control" maxlength="250"></div>
+<div class="col-md-4"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" maxlength="20"><span asp-validation-for="Phone" class="text-danger"></span></div>
+<div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input"><label asp-for="IsActive" class="form-check-label"></label></div>
+</div><button class="btn btn-primary mt-4" type="submit"><ui-icon name="save" />Lưu kho</button>
+</form>
+
+

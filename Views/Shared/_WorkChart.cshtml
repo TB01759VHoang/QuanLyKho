@@ -1,0 +1,46 @@
+@model WorkChart
+@{
+    int peak=Model.Rows.Select(v=>v.Count).DefaultIfEmpty().Max();
+    long total=Model.Rows.Sum(v=>(long)v.Count);
+    long offset=0;
+    string Pct(long n)=>(100d*n/Math.Max(1L,total)).ToString("0.######",System.Globalization.CultureInfo.InvariantCulture);
+}
+<section class="panel dash-chart job-chart" data-chart="@Model.Key" aria-labelledby="title-@Model.Key">
+    <header><h2 id="title-@Model.Key">@Model.Title</h2>
+    @if(Model.Link!=null){<a href="@Model.Link">@Model.LinkLabel <ui-icon name="arrow"/></a>}
+    </header>
+    @if(Model.Ring){
+        <div class="stock-ring-body">
+            <div class="stock-ring">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle cx="60" cy="60" r="48" stroke="var(--line)"/>
+                    @foreach(var row in Model.Rows.Where(r=>r.Count>0)){
+                        <circle class="tone-@row.Tone" cx="60" cy="60" r="48" pathLength="100"
+                         stroke-dasharray="@Pct(row.Count) @Pct(total-row.Count)" stroke-dashoffset="@Pct(-offset)"/>
+                        offset+=row.Count;
+                    }
+                </svg>
+                <div><b>@total</b><span>@Model.Unit</span></div>
+            </div>
+            <div class="ring-key">
+            @foreach(var row in Model.Rows){
+                <a href="@row.Link" class="job-key"><i class="tone-@row.Tone"></i><span>@row.Label</span><strong>@row.Count</strong></a>
+            }
+            </div>
+        </div>
+    }else{
+        <div class="bar-set">
+        @if(Model.Rows.Count==0){<p class="chart-empty">Chưa có dữ liệu trong phạm vi này.</p>}
+        @foreach(var row in Model.Rows){
+            <a class="bar-row state-bar" href="@row.Link">
+                <span>@row.Label</span>
+                <svg viewBox="0 0 @Math.Max(peak,1) 10" preserveAspectRatio="none" aria-hidden="true">
+                    <rect class="tone-@row.Tone" width="@row.Count" height="10"/>
+                </svg>
+                <strong>@row.Count</strong>
+            </a>
+        }
+        </div>
+    }
+    <footer>@Model.Caption</footer>
+</section>

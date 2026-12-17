@@ -1,0 +1,145 @@
+@using QuanLyKho.Data
+@using System.Security.Claims
+@inject Microsoft.Extensions.Configuration.IConfiguration AppConfiguration
+@inject DemoQuickLoginGate DemoLogin
+@{
+    bool signedIn=User.Identity?.IsAuthenticated==true;
+    string current=ViewContext.RouteData.Values["controller"]?.ToString()??"";
+    string action=ViewContext.RouteData.Values["action"]?.ToString()??"";
+    string kind=Context.Request.Query["kind"].ToString();
+    var roleNames=User.Claims.Where(c=>c.Type==ClaimTypes.Role).Select(c=>c.Value switch
+    {
+        Access.Admin=>"Quản trị viên","Warehouse Staff"=>"Nhân viên kho","Manager"=>"Quản lý kho","Kế toán đối soát"=>"Kế toán kho",_=>c.Value
+    }).Distinct().Order().ToArray();
+    string role=roleNames.Length>0?string.Join(" · ",roleNames):"Nhân viên";
+    string group=current switch {
+        "DepartmentRequests" or "DepartmentBatches"=>"Xuất nội bộ", "Supply" or "Purchases" or "Imports"=>"Mua và nhập hàng", "Sales" or "Exports" or "Deliveries"=>"Bán và giao hàng",
+        "Inventory" or "Warehouses" or "Transfers" or "Counts" or "CountShortages"=>"Vận hành kho",
+        "Work"=>"Công việc của tôi","Returns"=>"Trả hàng","Books"=>"Đối soát kho","Dispatch"=>"Lịch phản hồi và giao lại","Drivers"=>"Chuyến của tôi", "Administration"=>"Quản trị", "Products" or "Partners" or "Suppliers" or "Lookups"=>"Danh mục", _=>"Không gian làm việc"
+    };
+    bool demo=(AppConfiguration["ConnectionStrings:DefaultConnection"]??"").Contains("QuanLyKho_Integration_",StringComparison.Ordinal);
+    Func<string,string> active=controller=>current==controller?"active":"";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><meta name="color-scheme" content="light">
+<title>@ViewData["Title"] | Quản lý kho</title>
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/mobile.css" asp-append-version="true">
+@if(current is "Imports" or "Exports"){
+<link rel="stylesheet" href="~/css/stock-documents.css" asp-append-version="true">
+}
+<link rel="stylesheet" href="~/css/compact-actions.css" asp-append-version="true">
+@if(current is "Home" or "Drivers"){<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true">}
+@if(DemoLogin.Allows(Context)){<link rel="stylesheet" href="~/css/demo-accounts.css" asp-append-version="true">}
+@if(signedIn){<link rel="stylesheet" href="~/css/workflow.css" asp-append-version="true">}
+@if(current=="Deliveries"){<link rel="stylesheet" href="~/css/delivery.css" asp-append-version="true">}
+</head>
+<body class="@(signedIn?"workspace":"auth-page")" data-controller="@current" data-action="@action">
+<a class="visually-hidden-focusable skip-link" href="#main">Đến nội dung</a>
+@if(signedIn){
+<header class="app-header">
+    <div class="header-inner">
+        <div class="header-leading">
+            <button class="icon-button d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#navigation" aria-controls="navigation" aria-label="Mở menu"><ui-icon name="menu" /></button>
+            <span class="header-section">@group</span>
+        </div>
+        <div class="header-actions">
+            <button type="button" class="command-trigger" data-command-open aria-keyshortcuts="Control+K Meta+K"><ui-icon name="search" /><span class="command-trigger-label">Tìm nhanh</span><kbd aria-hidden="true">Ctrl K</kbd></button>
+            @if(DemoLogin.Allows(Context)){
+                <button type="button" class="icon-button" data-demo-open aria-label="Đăng nhập nhanh và đổi tài khoản" title="Đổi tài khoản demo" aria-haspopup="dialog" aria-controls="demo-accounts-dialog"><ui-icon name="users" /></button>
+            }
+            <div class="account-summary"><span class="account-avatar">@(User.Identity!.Name?[..1].ToUpperInvariant())</span><div><strong>@User.Identity!.Name</strong><small>@role</small></div></div>
+            <form asp-controller="Account" asp-action="Logout" method="post"><button type="submit" class="icon-button" title="Đăng xuất" aria-label="Đăng xuất"><ui-icon name="logout" /></button></form>
+        </div>
+    </div>
+</header>
+<div class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="navigation" aria-labelledby="menu-label">
+<aside class="sidebar-content" aria-labelledby="menu-label">
+    <div class="sidebar-brand"><a asp-controller="Home" asp-action="Index" class="brand"><span class="brand-mark"><ui-icon name="warehouse" /></span><span>Quản lý kho<small>Thương mại & vận hành</small></span></a><button class="btn-close d-lg-none" type="button" data-bs-dismiss="offcanvas" data-bs-target="#navigation" aria-label="Đóng menu"></button></div>
+    <h2 id="menu-label" class="visually-hidden">Điều hướng</h2>
+    <div class="mobile-account-card"><span class="account-avatar">@(User.Identity!.Name?[..1].ToUpperInvariant())</span><div><strong>@User.Identity!.Name</strong><span>@role</span></div></div>
+    <div class="offcanvas-body"><nav aria-label="Điều hướng chính" class="nav flex-column w-100">
+        @if(AppConfiguration.GetValue<bool>("Navigation:Classic")){
+        <a class="nav-link @active("Home")" asp-controller="Home" asp-action="Index"><ui-icon name="grid" /><span>Tổng quan</span></a>
+        @if(bool.TryParse(AppConfiguration["DepartmentRequests:Enabled"],out bool requestsEnabled)&&requestsEnabled&&Access.Can(User,Access.DepartmentRead)){
+        <a class="nav-link @(current=="DepartmentBatches"?"active":active("DepartmentRequests"))" asp-controller="DepartmentRequests" asp-action="Index"><ui-icon name="clipboard" /><span>Yêu cầu xuất nội bộ</span></a>
+        }
+        @if(User.HasClaim(Access.PermissionClaim,Access.Drive)){<a class="nav-link @active("Drivers")" asp-controller="Drivers" asp-action="Index"><ui-icon name="out" /><span>Chuyến của tôi</span></a>}
+        @if(Access.Can(User,Access.Audit)||Access.Can(User,Access.ApproveCount)){
+            <a class="nav-link @active("Books")" asp-controller="Books" asp-action="Index"><ui-icon name="clipboard" /><span>Sổ đối soát</span></a>}
+        @if(new[]{"sale","delivery","transfer","request"}.Any(k=>QuanLyKho.Controllers.DispatchLog.View(User,k))){
+            <a class="nav-link @active("Dispatch")" asp-controller="Dispatch" asp-action="Index"><ui-icon name="transfer" /><span>Lịch xử lý</span></a>}
+        @if(Access.Can(User,Access.WarehouseRead) || Access.Can(User,Access.PurchaseRead) || Access.Can(User,Access.SalesRead)){
+        <p class="menu-group">CÔNG VIỆC</p>
+        @if(Access.Can(User,Access.PurchaseRead)){<a class="nav-link @(current is "Purchases" or "Imports"?"active":"")" asp-controller="Purchases" asp-action="Index"><ui-icon name="in" /><span>Đơn mua</span></a>}
+        @if(Access.Can(User,Access.SalesRead)){<a class="nav-link @(current is "Sales" or "Exports" or "Deliveries"?"active":"")" asp-controller="Sales" asp-action="Index"><ui-icon name="out" /><span>@(User.IsInRole(Access.SalesRepresentative) ? "Bán hàng" : "Đơn bán")</span></a>}
+        @if(Access.Can(User,Access.WarehouseRead)){
+        <a class="nav-link @(current=="Inventory" && action=="Index"?"active":"")" asp-controller="Inventory" asp-action="Index"><ui-icon name="box" /><span>Số dư tồn</span></a>
+        <a class="nav-link @active("Transfers")" asp-controller="Transfers" asp-action="Index"><ui-icon name="transfer" /><span>Chuyển kho</span></a>
+        <a class="nav-link @active("Counts")" asp-controller="Counts" asp-action="Index"><ui-icon name="clipboard" /><span>Kiểm kê</span></a>
+        @if(bool.TryParse(AppConfiguration["CountShortages:Enabled"],out bool shortageEnabled)&&shortageEnabled){<a class="nav-link @active("CountShortages")" asp-controller="CountShortages" asp-action="Index"><ui-icon name="clipboard" /><span>Xử lý thiếu kiểm kê</span></a>}
+        <a class="nav-link @(current=="Returns" && kind=="customer"?"active":"")" asp-controller="Returns" asp-action="Index" asp-route-kind="customer"><ui-icon name="return" /><span>Nhận hàng khách trả</span></a>
+        <a class="nav-link @(current=="Returns" && kind=="supplier"?"active":"")" asp-controller="Returns" asp-action="Index" asp-route-kind="supplier"><ui-icon name="truck" /><span>Xuất trả nhà cung cấp</span></a>
+        <a class="nav-link @(current=="Supply"?"active":"")" asp-controller="Supply" asp-action="Index"><ui-icon name="box" /><span>Kế hoạch bổ sung</span></a>
+        <a class="nav-link @(current=="Inventory" && action=="Balance"?"active":"")" asp-controller="Inventory" asp-action="Balance"><ui-icon name="grid" /><span>Nhập xuất tồn</span></a>
+        <a class="nav-link @(current=="Inventory" && action=="History"?"active":"")" asp-controller="Inventory" asp-action="History"><ui-icon name="clock" /><span>Lịch sử biến động</span></a>
+        <a class="nav-link @(current=="Inventory" && action=="LotExpiry"?"active":"")" asp-controller="Inventory" asp-action="LotExpiry"><ui-icon name="clock" /><span>Lô sắp hết hạn</span></a>
+        <a class="nav-link @(current=="Inventory" && action=="Turnover"?"active":"")" asp-controller="Inventory" asp-action="Turnover"><ui-icon name="grid" /><span>Vòng quay xuất bán</span></a>
+        }}
+        @if(Access.Can(User,Access.CatalogRead) || Access.Can(User,Access.WarehouseRead)){
+        <p class="menu-group">DANH MỤC</p>
+        @if(Access.Can(User,Access.CatalogRead)){
+        <a class="nav-link @active("Products")" asp-controller="Products" asp-action="Index"><ui-icon name="box" /><span>Sản phẩm</span></a>
+        <a class="nav-link @active("Suppliers")" asp-controller="Suppliers" asp-action="Index"><ui-icon name="truck" /><span>Nhà cung cấp</span></a>
+        <a class="nav-link @(current=="Partners" && kind=="customers"?"active":"")" asp-controller="Partners" asp-action="Index" asp-route-kind="customers"><ui-icon name="users" /><span>Khách hàng</span></a>
+        }
+        @if(Access.Can(User,Access.WarehouseRead)){<a class="nav-link @active("Warehouses")" asp-controller="Warehouses" asp-action="Index"><ui-icon name="warehouse" /><span>Kho hàng</span></a>}
+        @if(Access.Can(User,Access.ManageCatalog)){
+        <a class="nav-link @(current=="Lookups" && kind=="categories"?"active":"")" asp-controller="Lookups" asp-action="Index" asp-route-kind="categories"><ui-icon name="grid" /><span>Nhóm sản phẩm</span></a>
+        <a class="nav-link @(current=="Lookups" && kind=="units"?"active":"")" asp-controller="Lookups" asp-action="Index" asp-route-kind="units"><ui-icon name="settings" /><span>Đơn vị tính</span></a>
+        }}
+        @if(User.IsInRole(Access.Admin)){
+            <a class="nav-link @active("Operations")" asp-controller="Operations" asp-action="Index"><ui-icon name="settings" /><span>Cài đặt vận hành</span></a>
+        <p class="menu-group">HỆ THỐNG</p>
+        <a class="nav-link @(current=="Administration" && action is "Index" or "Account"?"active":"")" asp-controller="Administration" asp-action="Index"><ui-icon name="users" /><span>Tài khoản</span></a>
+        <a class="nav-link @(current=="Administration" && action is "Roles" or "Role"?"active":"")" asp-controller="Administration" asp-action="Roles"><ui-icon name="shield" /><span>Vai trò và quyền</span></a>
+        }
+        }else{<partial name="_WorkNavigation" />}
+    </nav></div>
+    <div class="sidebar-footer"><a asp-controller="Help" asp-action="Index"><ui-icon name="help" />Hướng dẫn thao tác<ui-icon name="chevron" /></a><span class="workspace-label"><span class="online-dot"></span>@(demo?"Không gian demo":"Không gian làm việc")</span></div>
+</aside></div>
+}
+<main id="main" class="@(signedIn?"app-content":"auth-content")" tabindex="-1"><div class="@(signedIn?"content-body":"auth-container")">
+    @if(signedIn && current!="Home"){<nav class="page-breadcrumb" aria-label="Đường dẫn"><a asp-controller="Home" asp-action="Index">Tổng quan</a><ui-icon name="chevron" /><span>@group</span></nav>}
+    @if(TempData["Error"] is string error){<div role="alert" class="alert alert-danger"><ui-icon name="help" />@error</div>}
+    @if(TempData["Success"] is string success){<div role="status" class="alert alert-success"><ui-icon name="check" />@success</div>}
+    @RenderBody()
+</div></main>
+@if(signedIn){
+<dialog class="command-dialog" id="command-dialog" aria-labelledby="command-title">
+    <form method="dialog"><button type="submit" class="command-close icon-button" aria-label="Đóng tìm kiếm">×</button></form>
+    <h2 id="command-title">Bạn muốn làm gì?</h2><p>Đi đến màn hình hoặc tìm sản phẩm theo mã, tên.</p>
+    <label class="visually-hidden" for="command-query">Tìm màn hình hoặc sản phẩm</label>
+    <div class="command-input"><ui-icon name="search" /><input id="command-query" type="search" placeholder="Ví dụ: đơn mua, kiểm kê, mã SKU…" autocomplete="off"></div>
+    <div class="command-results" id="command-results"></div>
+    @if(Access.Can(User,Access.CatalogRead)){<a class="command-product" asp-controller="Products" asp-action="Index" id="command-product"><ui-icon name="box" /><span>Tìm trong sản phẩm</span><ui-icon name="arrow" /></a>}
+    <div class="command-hint"><span>↑ ↓ để chọn · Enter để mở</span><kbd>Esc</kbd><span>để đóng</span></div>
+</dialog>
+}
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/confirm-actions.js" asp-append-version="true"></script>
+<script src="~/js/whole-numbers.js" asp-append-version="true"></script>
+<script src="~/js/workspace.js" asp-append-version="true"></script>
+<script src="~/js/mobile.js" asp-append-version="true"></script>
+@if(DemoLogin.Allows(Context)){
+    <partial name="_DemoAccounts" />
+    <script src="~/js/demo-accounts.js" asp-append-version="true"></script>
+}
+@await RenderSectionAsync("Scripts",required:false)
+</body></html>
+
+
+

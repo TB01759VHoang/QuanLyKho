@@ -1,0 +1,108 @@
+@model ListPage<SupplyRow>
+@{ ViewData["Title"]="Kế hoạch bổ sung"; }
+<h1>Kế hoạch bổ sung</h1>
+@if(Context.Request.Query.ContainsKey("productId")){<p>Đang xem mặt hàng thiếu trong đợt soạn. <a asp-action="Index" asp-route-warehouseId="@Model.Filter.WarehouseId">Xem cả kho</a></p>}
+@if(ViewData["Rescheduled"] is QuanLyKho.Controllers.ChangedArrival[] moves&&moves.Length>0){
+<details class="alert alert-warning" open><summary>Đổi lịch giao · @moves.Length nhu cầu cần xem lại</summary>
+@foreach(var m in moves){
+<p>@m.WarehouseCode · @m.ProductCode · <a asp-controller="Purchases" asp-action="Details" asp-route-id="@m.PurchaseOrderId">@m.OrderCode</a>
+từ @m.Previous.ToString("dd/MM") sang @m.Current.ToString("dd/MM") ·
+<a asp-controller="@(m.Kind=="sale"?"Sales":"DepartmentRequests")" asp-action="Details" asp-route-id="@m.DocumentId">@m.Code</a></p>}
+</details>}
+<p>Khả dụng đã trừ hàng giữ cho khách. Tồn dự kiến cộng hàng hẹn về, rồi trừ đơn bán chưa giữ và yêu cầu nội bộ đã duyệt còn chờ.</p>
+<section class="panel">
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md-4"><label for="supply-warehouse" class="form-label">Kho</label><select id="supply-warehouse" asp-for="Filter.WarehouseId" asp-items="Model.Filter.Warehouses" class="form-select" name="warehouseId"><option value="">Tất cả kho được cấp</option></select></div>
+    <div class="col-md-3"><label for="supply-search" class="form-label">Mã hoặc tên sản phẩm</label><input id="supply-search" type="search" name="search" class="form-control" maxlength="150" value="@Model.Filter.Search"></div>
+    <div class="col-md-3"><label for="supply-status" class="form-label">Nhu cầu</label><select id="supply-status" asp-for="Filter.Status" class="form-select" name="status">
+        <option value="">Toàn bộ</option><option value="LOW">Cần bổ sung</option>
+        <option value="SAFETY">Dưới an toàn</option><option value="MIN">Dưới tối thiểu</option>
+        <option value="OK">Trong ngưỡng</option><option value="MAX">Vượt tối đa</option><option value="UNSET">Chưa đặt ngưỡng</option><option value="SHARED">Bán và nội bộ cùng cần</option>
+    </select></div>
+    <div class="col-auto"><button class="btn btn-primary">Lọc</button></div>
+</form>
+@if(Model.Items.Count==0){<p role="status">Không có mặt hàng phù hợp bộ lọc.</p>}
+@foreach(var row in Model.Items){
+    var id=$"{row.WarehouseId}-{row.ProductId}";
+    <section class="py-3 border-top" data-supply="@id">
+        <h2 class="h5">@row.WarehouseCode · <a asp-controller="Inventory" asp-action="Index" asp-route-productId="@row.ProductId" asp-route-warehouseId="@row.WarehouseId" asp-route-search="@row.ProductCode">@row.ProductCode · @row.ProductName</a></h2>
+        @if(Access.Can(User,Access.SupplySuggest)){<a asp-controller="Work" asp-action="New" asp-route-kind="SUPPLY" asp-route-warehouseId="@row.WarehouseId" asp-route-productId="@row.ProductId">Đề xuất bổ sung cho mua hàng</a>}
+        <div class="supply-brief">
+        <span>Khả dụng <b>@row.Available @row.UnitName</b></span>
+        @if(row.Waiting.Length>0){
+            <strong>Kiểm @row.Waiting.Sum(x=>x.Quantity) @row.UnitName trước khi mua</strong>
+            @if(Access.Can(User,Access.PurchaseRead)){@foreach(var item in row.Waiting){<a asp-controller="Imports" asp-action="Details" asp-route-id="@item.ImportId">@item.ImportCode</a>}}
+            <span>Nếu tất cả đạt, dự kiến mua thêm @row.IfAccepted @row.UnitName</span>
+        }else if(row.Enabled&&row.Suggested>0){<strong>Đề nghị mua @row.Suggested @row.UnitName</strong>}
+        else{<span>@(row.Enabled?"Chưa cần mua":"Đã tắt đề xuất")</span>}
+        @if(row.Limits?.Band=="MAX"){<span>Vượt tối đa</span>}
+        @if(row.Limits?.Band=="SAFETY"){<span>Dưới mức an toàn</span>}
+        </div>
+        <details class="supply-breakdown"><summary>Chi tiết tính toán và nguồn hàng</summary>
+        <div class="row gy-2">
+            <div class="col-lg-7">
+                <p class="mb-1">Đủ điều kiện xuất @InputNumbers.Display(row.Eligible) · Đã giữ @InputNumbers.Display(row.Held) · Khả dụng @InputNumbers.Display(row.Available) · Hẹn về @InputNumbers.Display(row.Incoming)</p>
+                @if(row.Arrivals.Count>0){
+                    <details class="mb-2">
+                        <summary>Đơn mua hẹn về (@row.Arrivals.Count)</summary>
+                        <ul class="mb-0">
+                        @foreach(var arrival in row.Arrivals){
+                            <li><a asp-controller="Purchases" asp-action="Details" asp-route-id="@arrival.PurchaseOrderId">@arrival.OrderCode</a> · @arrival.ExpectedOn.ToString("dd/MM/yyyy") · @InputNumbers.Display(arrival.Pending) @row.UnitName</li>
+                        }
+                        </ul>
+                    </details>
+                }
+                <p class="mb-1">Bán chưa giữ @InputNumbers.Display(row.SalesDemand) · Nội bộ còn chờ @InputNumbers.Display(row.DepartmentDemand)</p>
+                <p class="mb-1"><strong>Dự kiến @InputNumbers.Display(row.Projected) @row.UnitName</strong></p>
+                @if(row.Limits is {} band){
+                    <p class="mb-1">An toàn @InputNumbers.Display(band.Safety) · Tối thiểu @InputNumbers.Display(row.Minimum) · Mục tiêu @InputNumbers.Display(row.Target) · Tối đa @(band.Maximum is decimal upper?InputNumbers.Display(upper):"chưa đặt")</p>
+                    @if(band.Band=="SAFETY"){<strong class="text-danger">Dưới mức an toàn · Thiếu @InputNumbers.Display(band.Safety-band.Eligible) @row.UnitName</strong>}
+                    else if(band.Band=="MIN"){<strong>Dưới mức tối thiểu</strong>}
+                    else if(band.Band=="MAX"){<strong class="text-danger">Vượt tối đa @InputNumbers.Display(band.Eligible-band.Maximum!.Value) @row.UnitName</strong>}
+                    @if(band.Maximum is decimal ceiling && (row.Incoming>0||row.Suggested>0)&&row.Projected+row.Suggested>ceiling){
+                        <p class="alert alert-warning mt-2">Dự kiến vượt tối đa @InputNumbers.Display(row.Projected+row.Suggested-ceiling) @row.UnitName. Kiểm tra hàng hẹn về và bội đặt mua trước khi nhập thêm.</p>}
+                }
+            </div>
+            <div class="col-lg-5">
+                @if(row.Waiting.Length>0){
+                    <div class="alert alert-warning"><strong>Kiểm tra hàng đã đến trước khi mua thêm</strong>
+                    @foreach(var receipt in row.Waiting){<p class="mb-1"><a asp-controller="Imports" asp-action="Details" asp-route-id="@receipt.ImportId">@receipt.ImportCode</a> · @InputNumbers.Display(receipt.Quantity) @row.UnitName đang chờ kiểm</p>}
+                    <p class="mb-0">Nếu tất cả đạt và được ghi sổ, dự kiến mua thêm @InputNumbers.Display(row.IfAccepted) @row.UnitName. Hàng chờ kiểm chưa được phép cấp.</p>
+                    </div>
+                }
+                @if(row.Drafts.Length>0){<p>@row.Drafts.Length đơn nháp</p>}
+                @foreach(var draft in row.Drafts){<p>@draft.OwnerName · Đang lập đơn <a asp-controller="Purchases" asp-action="Details" asp-route-id="@draft.PurchaseOrderId">@draft.OrderCode</a> · @InputNumbers.Display(draft.Quantity) @row.UnitName</p>}
+                @if(!row.Enabled){<span>Đã tắt đề xuất tại kho này</span>}
+                else if(row.Suggested>0){
+                    <p class="mb-1">@(row.Waiting.Length>0?"Kịch bản chưa tính hàng chờ kiểm · ":"")<strong>Đề nghị mua @InputNumbers.Display(row.Suggested) @row.UnitName</strong></p>
+                    @if(row.SupplierId.HasValue){
+                        <p class="mb-1">@row.SupplierName · @(row.LeadDays.HasValue?$"Giao trong {row.LeadDays} ngày":"Chưa rõ thời gian giao") · Tối thiểu @InputNumbers.Display(row.MinOrder) · Bội số @InputNumbers.Display(row.Multiple)</p>
+                        @if(Access.Can(User,Access.PurchaseRead)&&Access.Can(User,Access.PurchaseWrite)&&Access.Can(User,Access.ViewPrices)&&InputNumbers.IsWhole(row.Suggested)){
+                            <a asp-controller="Purchases" asp-action="Create" asp-route-planWarehouse="@row.WarehouseId" asp-route-planProduct="@row.ProductId" class="btn btn-outline-primary">@(row.Waiting.Length>0?"Xem phương án mua trước khi kiểm":"Xem trước đơn mua")</a>
+                        }
+                    }else{<p>Chưa có nhà cung cấp đang hiệu lực.</p>}
+                }else{<span>Chưa cần mua thêm</span>}
+            </div>
+        </div>
+        </details>
+        @if(ViewData["Comparison"] is QuanLyKho.Controllers.SupplyComparisons board){
+            <partial name="_Compare" model="(row,board)" />
+        }
+        @if(Access.Can(User,Access.ManageCatalog)&&Access.Can(User,Access.ApprovePurchase)){
+        <details class="mt-2"><summary>Chỉnh ngưỡng cho kho @row.WarehouseCode</summary>
+            <form asp-action="Rule" method="post" class="row g-2 align-items-end mt-1">
+                <input type="hidden" name="warehouseId" value="@row.WarehouseId"><input type="hidden" name="productId" value="@row.ProductId">
+                <p class="form-text">@StockBand.Help</p>
+                <div class="col-sm-3"><label class="form-label" for="safe-@id">An toàn</label><input class="form-control" type="number" min="0" step="1" name="safety" id="safe-@id" value="@InputNumbers.Input(row.Limits?.Safety??0)" required></div>
+                <div class="col-sm-3"><label class="form-label" for="min-@id">Tối thiểu</label><input class="form-control" type="number" min="0" name="minimum" id="min-@id" value="@InputNumbers.Input(row.Minimum)" required></div>
+                <div class="col-sm-3"><label class="form-label" for="target-@id">Mục tiêu</label><input class="form-control" type="number" min="0" name="target" id="target-@id" value="@InputNumbers.Input(row.Target)" required></div>
+                <div class="col-sm-3"><label class="form-label" for="max-@id">Tối đa</label><input class="form-control" type="number" min="0" step="1" name="maximum" id="max-@id" value="@(row.Limits?.Maximum is decimal max?InputNumbers.Input(max):null)" placeholder="Chưa đặt"></div>
+                <div class="col-auto"><label class="form-check"><input type="checkbox" name="enabled" value="true" class="form-check-input" checked="@row.Enabled"> Bật đề xuất</label></div>
+                <div class="col-auto"><button class="btn btn-primary"><ui-icon name="save" />Lưu ngưỡng</button></div>
+            </form>
+        </details>}
+    </section>
+}
+<partial name="_ListPagination" model="Model.Filter" />
+</section>
+<p class="form-text">Dùng báo giá còn hiệu lực có thời gian giao ngắn nhất. Chỉ tính đơn mua có ngày hẹn đã xác nhận từ hôm nay đến ngày dự kiến giao. Nếu chưa biết thời gian giao, chỉ tính hôm nay. Cần kiểm tra lại trước khi đặt mua.</p>

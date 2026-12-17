@@ -1,0 +1,27 @@
+@model PermissionChange[]
+@{ViewData["Title"]="Lịch sử thay đổi quyền";int current=(int)ViewData["Page"]!;}
+<a asp-action="Index">Công việc của tôi</a>
+<h1 class="mt-3">Lịch sử thay đổi quyền</h1>
+<p><a asp-action="Delegations">Xem lịch sử ủy quyền</a> · <a asp-controller="Administration" asp-action="Roles">Quản lý vai trò</a></p>
+<section class="panel">
+@foreach(var row in Model.Take(40)){
+    <details class="work-ticket"><summary>@row.RoleName · @row.Actor · @WarehouseTime.Format(row.ChangedAt)</summary>
+    @if(row.Previous=="Phân công tài khoản"){
+      <p>Phòng, vai trò, kho và trạng thái tài khoản</p>
+      try{
+        using var audit=System.Text.Json.JsonDocument.Parse(row.CurrentCodes);
+        var root=audit.RootElement;
+        <p>Mã phòng · @root.GetProperty("beforeDepartment") → @root.GetProperty("DepartmentId")</p>
+        <p>Mã vai trò · @root.GetProperty("beforeRoles") → @root.GetProperty("RoleIds")</p>
+        <p>Mã kho · @root.GetProperty("beforeWarehouses") → @root.GetProperty("WarehouseIds")</p>
+      }catch(Exception ex)when(ex is System.Text.Json.JsonException or KeyNotFoundException){<p>@row.CurrentCodes</p>}
+    }else{
+        <p>Trước khi lưu · @row.Previous</p><p>Sau khi lưu · @row.CurrentCodes</p>
+    }
+    </details>
+}
+<nav class="d-flex gap-3 mt-3" aria-label="Trang lịch sử">
+@if(current>1){<a asp-route-page="@(current-1)">Trang trước</a>}
+@if(Model.Length>40){<a asp-route-page="@(current+1)">Trang sau</a>}
+</nav>
+</section>

@@ -1,0 +1,24 @@
+@model DashboardModel
+@{
+    var activity=Model.Activity!;
+    var start=activity.Days[0].Date;
+    var end=activity.Days[^1].Date;
+    var items=activity.Totals.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key).ToList();
+    var peak=items.FirstOrDefault().Value;
+
+}
+<section class="panel dash-chart" aria-labelledby="post-title">
+    <header><h2 id="post-title">Ghi sổ theo nghiệp vụ</h2>
+        <a asp-controller="Inventory" asp-action="History" asp-route-warehouseId="@Model.WarehouseId" asp-route-from="@start.ToString("yyyy-MM-dd")" asp-route-to="@end.ToString("yyyy-MM-dd")">Lịch sử <ui-icon name="arrow" /></a>
+    </header>
+    <div class="bar-set">
+    @if(items.Count==0){<p class="chart-empty">Không có biến động kho trong khoảng này.</p>}
+    @foreach(var (kind,count) in items){
+        <a class="bar-row" data-move="@kind" asp-controller="Inventory" asp-action="History" asp-route-movement="@kind" asp-route-warehouseId="@Model.WarehouseId" asp-route-from="@start.ToString("yyyy-MM-dd")" asp-route-to="@end.ToString("yyyy-MM-dd")"><span>@HistoryList.Label(kind)</span>
+            <svg viewBox="0 0 @peak 10" preserveAspectRatio="none" aria-hidden="true"><rect class="@(kind=="IMPORT"?"flow-in":"flow-out")" width="@count" height="10"/></svg>
+            <strong>@count</strong>
+        </a>
+    }
+    </div>
+    <footer>Số lượt ghi sổ trong @activity.Days.Length ngày. Chuyển đi và chuyển đến được tính riêng.</footer>
+</section>

@@ -1,0 +1,18 @@
+@using QuanLyKho.Data
+@model ListPage<CountShortageListRow>
+@{ ViewData["Title"]="Xử lý thiếu kiểm kê"; }
+<div class="page-heading"><div><h1>Xử lý thiếu kiểm kê</h1><p class="page-description">Xác minh chênh lệch, duyệt phương án và theo dõi đến khi chốt kiểm kê.</p></div><a asp-controller="Counts" asp-action="Index" class="btn btn-outline-primary">Về kiểm kê</a></div>
+<section class="panel">
+<form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-12 col-lg-4"><label class="form-label" for="case-search">Mã hồ sơ hoặc phiên kiểm kê</label><input class="form-control" id="case-search" name="Search" maxlength="150" value="@Model.Filter.Search"></div>
+    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="case-warehouse">Kho</label><select id="case-warehouse" name="WarehouseId" class="form-select"><option value="">Tất cả kho được phép</option>@foreach(var w in Model.Filter.Warehouses){<option value="@w.Value" selected="@(Model.Filter.WarehouseId?.ToString()==w.Value)">@w.Text</option>}</select></div>
+    <div class="col-12 col-md-6 col-lg-3"><label class="form-label" for="case-status">Trạng thái</label><select id="case-status" name="Status" class="form-select"><option value="">Tất cả trạng thái</option>@foreach(var s in CountShortageLabels.Statuses){<option value="@s.Key" selected="@(Model.Filter.Status==s.Key)">@s.Value</option>}</select></div>
+    <div class="col-auto"><button class="btn btn-primary" type="submit">Lọc hồ sơ</button></div>
+</form>
+@if(Model.Items.Count==0){<div class="py-4"><h2 class="h5">Chưa có hồ sơ phù hợp</h2><p>Khi lưu số kiểm kê thấp hơn tồn trên sổ, hệ thống mở hồ sơ để kho xác minh. Nếu tìm thấy hàng hoặc đếm nhầm, cập nhật số đếm trước khi gửi phương án.</p>@if(Access.Can(User,Access.Count)){<a asp-controller="Counts" asp-action="Create" class="btn btn-primary">Lập kiểm kê</a>}</div>}
+else{
+<div class="table-responsive"><table class="table"><thead><tr><th>Hồ sơ</th><th>Phiên kiểm kê</th><th>Kho</th><th>Người xác minh</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead><tbody>
+@foreach(var row in Model.Items){<tr><th>@row.Code</th><td><a asp-controller="Counts" asp-action="Details" asp-route-id="@row.CountId">@row.CheckCode</a></td><td>@row.Warehouse</td><td>@(row.Owner??"Chưa nhận xử lý")</td><td>@CountShortageLabels.Status(row.Status)</td><td><a asp-action="Details" asp-route-id="@row.Id" class="compact-action eye detail-link" aria-label="Mở hồ sơ @row.Code" title="Mở hồ sơ @row.Code"><ui-icon name="eye" /><span class="visually-hidden">Mở hồ sơ</span></a></td></tr>}
+</tbody></table></div>}
+<partial name="_ListPagination" model="Model.Filter" />
+</section>

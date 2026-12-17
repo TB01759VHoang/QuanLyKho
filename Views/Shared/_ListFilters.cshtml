@@ -1,0 +1,29 @@
+@using QuanLyKho.TagHelpers
+@model ListFilter
+<form method="get" class="filters">
+@if(ViewData["CustomerChoices"]!=null){<input type="hidden" name="customers" value="true"><input type="hidden" name="customerId" value="@ViewData["ChosenCustomer"]">}
+@if(ViewData["SalesScope"] is bool mine){<input name="mine" value="@(mine?"true":"false")" type="hidden">}
+@if(Context.Request.Query.TryGetValue("kind",out var kind)){<input name="kind" value="@kind" type="hidden">}
+<div><label asp-for="Search" class="form-label"></label><input asp-for="Search" name="search" type="search" maxlength="150" class="form-control" placeholder="Nhập mã chứng từ hoặc tên đối tác…"><span asp-validation-for="Search" class="text-danger"></span></div>
+<div><label asp-for="WarehouseId" class="form-label"></label><select asp-for="WarehouseId" name="warehouseId" asp-items="Model.Warehouses" class="form-select"><option value="">Tất cả kho được cấp</option></select></div>
+<div><label asp-for="Status" class="form-label"></label><select asp-for="Status" name="status" class="form-select"><option value="">Tất cả trạng thái</option>@foreach(var status in Model.Statuses){<option value="@status.Value">@(ViewContext.RouteData.Values["controller"]?.ToString()=="Purchases"?ReceivingProgress.Label(status.Value):status.Value switch { "TO_EXPORT" => "Còn phải xuất", "TO_DELIVER" => "Chờ giao xong", _ => UiStatus.Text(status.Value) })</option>}</select></div>
+<div class="filter-actions"><button class="btn btn-primary" type="submit"><ui-icon name="filter" />Lọc danh sách</button>
+@if(Context.Request.Query.Keys.Any(key=>key!="kind"&&key!="page")){<a class="icon-button" href="@(Context.Request.Path+(Context.Request.Query.TryGetValue("kind",out var k)?"?kind="+Uri.EscapeDataString(k.ToString()):""))" aria-label="Xóa bộ lọc" title="Xóa bộ lọc">×</a>}</div>
+@if(ViewData["ReturnFilter"] is string follow){
+<div class="advanced-filters d-flex align-items-center flex-wrap gap-2">
+<label for="follow-filter" class="form-label mb-0">Xử lý sau trả hàng</label>
+<select name="follow" id="follow-filter" class="form-select w-auto">
+<option value="">Tất cả phương án</option>
+<option value="unplanned" selected="@(follow=="unplanned")">Chưa có phương án</option>
+<option value="refund" selected="@(follow=="refund")">Chờ hoàn tiền</option>
+<option value="exchange" selected="@(follow=="exchange")">Chờ đổi hàng</option>
+@if(Context.Request.Query["kind"]!="supplier"){<option value="damage" selected="@(follow=="damage")">Hàng lỗi chưa liên kết đủ</option>}
+<option value="linked" selected="@(follow=="linked")">Đã liên kết hàng lỗi</option>
+</select></div>}
+<details class="advanced-filters" open="@(Model.From.HasValue||Model.To.HasValue)"><summary><ui-icon name="clock" />Lọc theo khoảng ngày<ui-icon name="chevron" /></summary><div>
+<div><label asp-for="From" class="form-label"></label><input asp-for="From" name="from" type="date" class="form-control" asp-format="{0:yyyy-MM-dd}"></div>
+<div><label asp-for="To" class="form-label"></label><input asp-for="To" name="to" type="date" class="form-control" asp-format="{0:yyyy-MM-dd}"><span asp-validation-for="To" class="text-danger"></span></div>
+</div></details>
+</form>
+
+

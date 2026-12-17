@@ -1,0 +1,64 @@
+@model (DepartmentRequestDetails Details,DepartmentIssueReceipt Issue)
+@{
+    var d=Model.Details;
+    var issue=Model.Issue;
+    var id=d.Request.RequestId;
+    var actions=ViewData["ReceiptActions"] as ReceiptAction[];
+    var legacy=d.Legacy.FirstOrDefault(x=>x.IssueId==issue.IssueId);
+    var cases=d.Cases.Where(c=>c.IssueId==issue.IssueId).ToArray();
+}
+@if(legacy!=null&&issue.ReceivedAt==null){
+    <p class="alert alert-info">Chứng từ lịch sử · @(legacy.Evidence==null?"Cần đối chiếu biên bản cũ":legacy.Reviewer+" đã đối chiếu · "+legacy.Evidence)</p>
+    @if(d.CanInvestigate&&legacy.Evidence==null){
+        <form asp-action="Investigate" asp-route-id="@id" method="post" class="mb-3">
+        <input type="hidden" name="issue" value="@issue.IssueId">
+        <label class="form-label d-block">Số biên bản hoặc căn cứ lịch sử<input class="form-control" name="reason" required maxlength="450"></label>
+        <button name="intent" value="verify" class="btn btn-outline-primary"><ui-icon name="save" />Lưu đối chiếu lịch sử</button></form>
+    }
+}
+@foreach(var c in cases){
+    var product=d.Lines.Single(l=>l.LineId==c.LineId);
+    <p><strong>@(c.Resolution==null?"Chờ đối soát":"Đã đối soát")</strong> · @product.Product · Thực nhận @InputNumbers.Display(c.Actual) trên @InputNumbers.Display(c.Expected) @product.Unit · @c.Reporter · @c.Reason</p>
+    var action=actions?.SingleOrDefault(a=>a.CaseId==c.CaseId);
+    @if(action?.Photo==true&&(d.CanReceive||d.CanInvestigate)){<a asp-action="Photo" asp-route-id="@id" asp-route-caseId="@c.CaseId">Tải ảnh biên bản #@c.CaseId</a>}
+    @if(action?.Decision=="REPLACE"){
+        <p>Đã xác minh thiếu @InputNumbers.Display(c.Expected-c.Actual) @product.Unit. Phiếu cấp bù phải qua hai cấp duyệt.</p>
+        @if(action.Replacement is int made){<a asp-action="Details" asp-route-id="@made">Xem phiếu cấp bù</a>}
+        else if(d.CanCopy){<form method="post" asp-action="Replacement" asp-route-caseId="@c.CaseId"><button class="btn btn-outline-primary">Gửi yêu cầu cấp bù</button></form>}}
+    @if(action?.Decision=="COUNT"){<p>Chuyển kiểm kê để xác minh và điều chỉnh.</p>
+    @if(Access.Can(User,Access.Count)){<a asp-controller="Counts" asp-action="Create" asp-route-warehouseId="@d.Request.WarehouseId">Mở kiểm kê tại kho</a>}}
+    @if(c.Resolution!=null){<p>@c.Reviewer · @c.Resolution</p>}
+    else if(d.CanInvestigate){
+        <form asp-action="Investigate" asp-route-id="@id" method="post" class="mb-3">
+        <input type="hidden" name="issue" value="@issue.IssueId"><input type="hidden" name="caseId" value="@c.CaseId">
+        @if(actions!=null){<label class="form-label">Hướng xử lý<select class="form-select" name="decision">
+        <option value="VERIFIED">Đã đối chiếu theo biên bản</option>
+        @if(c.Expected>c.Actual){<option value="REPLACE">Cho phép đề nghị cấp bù phần thiếu</option>}
+        <option value="COUNT">Chuyển kiểm kê trước khi điều chỉnh</option></select></label>}
+        <label class="form-label d-block">Kết quả xác minh và chứng từ liên quan<input class="form-control" name="reason" required maxlength="450"></label>
+        <button class="btn btn-outline-primary" name="intent" value="resolve"><ui-icon name="save" />Lưu kết quả đối soát</button></form>
+    }
+}
+@if(issue.ReceivedAt is DateTime received){<p class="mb-0">Đã nhận · @issue.Receiver · @WarehouseTime.Format(received) (VN)</p>}
+else if(d.CanReceive&&legacy==null){
+    @if(!cases.Any(c=>c.Resolution==null)){
+        <form asp-action="Receive" asp-route-id="@id" method="post" data-confirm="@(cases.Length==0?"Bạn đã nhận đủ hàng của đợt cấp này?":"Xác nhận kết quả thực nhận theo biên bản đã đối soát?")">
+        <input type="hidden" name="issueId" value="@issue.IssueId">
+        <button class="btn btn-primary" type="submit">@(cases.Length==0?"Xác nhận đã nhận đợt":"Xác nhận theo biên bản đợt") #@issue.IssueId</button></form>
+    }
+    @if(d.Enhanced){
+        <details class="my-3"><summary>Báo nhận thiếu, sai hàng hoặc hư hỏng</summary>
+        <form asp-action="Investigate" asp-route-id="@id" method="post" enctype="multipart/form-data" class="row g-2 mt-2 align-items-end">
+        <input type="hidden" name="issue" value="@issue.IssueId">
+        <label class="col-md-5">Dòng hàng<select class="form-select" name="line">
+        @foreach(var a in issue.Allocations.GroupBy(a=>a.LineId)){
+            var l=d.Lines.Single(x=>x.LineId==a.Key);
+            <option value="@a.Key">@l.Product · Đã cấp @InputNumbers.Display(a.Sum(x=>x.Quantity)) @l.Unit</option>
+        }</select></label>
+        <label class="col-md-3">Thực nhận<input class="form-control" name="actual" type="number" min="0" step="1" required></label>
+        <label class="col-md-8">Mô tả sai lệch<input class="form-control" name="reason" maxlength="450" required></label>
+        @if(actions!=null){<label class="col-12">Ảnh biên bản nếu có · JPEG hoặc PNG tối đa 2 MB<input type="file" class="form-control" name="photo" accept="image/jpeg,image/png"></label>}
+        <div class="col-md-4"><button name="intent" value="report" class="btn btn-outline-primary">Báo nhận lệch</button></div>
+        <p class="form-text">Quản lý kho sẽ xác minh. Báo lệch chưa làm thay đổi sổ kho.</p></form></details>
+    }
+}

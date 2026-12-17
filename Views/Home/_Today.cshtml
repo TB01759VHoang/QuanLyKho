@@ -1,0 +1,60 @@
+@model DashboardModel
+@{
+    bool Can(string permission) => Access.Can(User, permission);
+    var overdue = ViewData["Overdue"] as QuanLyKho.Controllers.DispatchRow[];
+    var board = ViewData["WorkSummary"] as WorkBoard;
+    var wh = Model.WarehouseId;
+    int urgent = board == null ? 0 : board.Tasks.Count(task => task.Alert || task.Since < DateTime.UtcNow.AddHours(-board.Hours));
+    (string Controller, string Action, string Label, object? Values)? primary = null;
+
+    if (!User.IsInRole(Access.Admin))
+    {
+        if (Model.ShowRequests && Can(Access.DepartmentIssue))
+            primary = ("DepartmentBatches", "Index", "Soạn theo đợt", new { warehouseId = wh });
+        else if (Model.ShowRequests && Can(Access.DepartmentApprove) && !Can(Access.DepartmentWarehouseApprove))
+            primary = ("DepartmentRequests", "Index", "Chờ tôi duyệt", new { work = true, status = "SUBMITTED", warehouseId = wh });
+        else if (ViewData["DraftSale"] is ValueTuple<int, string> draft)
+            primary = ("Sales", "Edit", $"Tiếp tục đơn nháp {draft.Item2}", new { id = draft.Item1 });
+        else if (Can(Access.SalesWrite) && Can(Access.SalesPrices))
+            primary = ("Sales", "Create", "Lập đơn bán", null);
+        else if (Can(Access.PurchaseWrite) && Can(Access.ViewPrices))
+            primary = ("Purchases", "Create", "Lập đơn mua", null);
+        else if (Model.ShowRequests && Can(Access.DepartmentCreate))
+            primary = ("DepartmentRequests", "Create", "Lập yêu cầu", null);
+        else if (Can(Access.Audit) || Can(Access.ApproveCount))
+            primary = ("Books", "Index", "Đối chiếu sổ", new { warehouseId = wh });
+    }
+}
+@if (primary.HasValue || board != null || overdue?.Length > 0)
+{
+    <section class="today-panel" aria-label="Việc ưu tiên">
+        <div class="today-actions">
+            @if (primary is {} action)
+            {
+                <a href="@Url.Action(action.Action, action.Controller, action.Values)">@action.Label</a>
+            }
+            @if (board != null)
+            {
+                <a asp-controller="Work" asp-action="Index">
+                    Công việc của tôi (@board.Tasks.Length)@if (urgent > 0){<span>· @urgent cần chú ý</span>}
+                </a>
+            }
+        </div>
+        @if (wh.HasValue && board != null)
+        {
+            <p class="form-text mb-0">Số việc cá nhân tính trên mọi kho bạn được phép xử lý.</p>
+        }
+        @if (overdue?.Length > 0)
+        {
+            <div class="today-list">
+                @foreach (var item in overdue)
+                {
+                    <a asp-controller="@QuanLyKho.Controllers.DispatchLog.Controller(item.Kind)" asp-action="Details" asp-route-id="@item.LinkId">
+                        <strong class="text-danger">Quá hẹn</strong> @item.Code
+                        <span>@(item.Kind == "delivery" ? WarehouseTime.Day(item.DueAt!.Value).ToString("dd/MM/yyyy") : WarehouseTime.Format(item.DueAt!.Value))</span>
+                    </a>
+                }
+            </div>
+        }
+    </section>
+}

@@ -1,0 +1,18 @@
+@model LotCountReviewPage
+@{ViewData["Title"]="Duyệt kiểm kê theo lô";var preview=Model.Preview;}
+<a asp-controller="Counts" asp-action="Details" asp-route-id="@Model.Id">Về phiếu kiểm kê</a>
+<h1 class="mt-3">Duyệt kiểm kê theo lô</h1>
+<p>Ngày kho @preview.WarehouseDate.ToString("yyyy-MM-dd") · bản đếm @preview.RoundRevision. Các lượt đếm và phần giữ được kiểm lại khi duyệt.</p>
+<section class="panel"><div class="table-responsive"><table class="table"><thead><tr><th>Dòng / ô / sản phẩm</th><th>Tồn khi chụp</th><th>Đếm 1</th><th>Đếm 2</th><th>Chênh lệch</th></tr></thead><tbody>
+@foreach(var cell in preview.Plan.Cells){<tr><td>@Model.Products.GetValueOrDefault(cell.ProductId) / @Model.Locations.GetValueOrDefault(cell.LocationId)</td><td>@cell.SystemQuantity.ToString("0.##")</td><td>@cell.FirstQuantity.ToString("0.##")</td><td>@cell.SecondQuantity.ToString("0.##")</td><td>@cell.QuantityChange.ToString("+0.##;-0.##;0")</td></tr>}
+</tbody></table></div></section>
+@if(preview.Plan.Lots.Deltas.Count>0){<section class="panel mt-3"><h2 class="h4">Chênh lệch theo lô</h2><div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Ô</th><th>Lô</th><th>Trước</th><th>Sau</th><th>Điều chỉnh</th></tr></thead><tbody>
+@foreach(var delta in preview.Plan.Lots.Deltas){<tr><td>@Model.Products.GetValueOrDefault(delta.ProductId)</td><td>@Model.Locations.GetValueOrDefault(delta.LocationId)</td><td>@Model.Lots.GetValueOrDefault(delta.LotId)</td><td>@delta.Before.ToString("0.##")</td><td>@delta.After.ToString("0.##")</td><td>@delta.QuantityChange.ToString("+0.##;-0.##;0")</td></tr>}
+</tbody></table></div></section>}
+@if(preview.Plan.Lots.HoldImpacts.Count>0){<section class="panel mt-3"><h2 class="h4">Tác động tới lượng đã giữ</h2><ul>@foreach(var impact in preview.Plan.Lots.HoldImpacts){<li>@Model.Products.GetValueOrDefault(impact.ProductId): tồn đủ điều kiện sau đếm @impact.EligibleAfterSecond.ToString("0.##"), phần giữ cần bảo vệ @impact.ProtectedHeld.ToString("0.##").</li>}</ul></section>}
+<form asp-action="ApproveCount" asp-route-id="@Model.Id" method="post" class="panel mt-3">
+<input type="hidden" name="RequestId" value="@Guid.NewGuid()"><input type="hidden" name="ExpectedRevision" value="@preview.RoundRevision"><input type="hidden" name="SourceVersion" value="@preview.SourceVersion"><input type="hidden" name="ReviewVersion" value="@preview.ReviewVersion"><input type="hidden" name="PolicyVersion" value="@preview.PolicyVersion"><input type="hidden" name="WarehouseDate" value="@preview.WarehouseDate.ToString("yyyy-MM-dd")">
+<label for="Reason" class="form-label">Kết luận đối chiếu</label><textarea id="Reason" name="Reason" maxlength="300" class="form-control mb-3" required></textarea>
+<p>@(preview.Plan.RequiresPosting?"Duyệt sẽ lập phiếu điều chỉnh chờ ghi sổ. Tồn kho chưa thay đổi ở bước này.":"Tồn khớp; duyệt sẽ đóng phiên mà không lập điều chỉnh tồn.")</p>
+<button type="submit" class="btn btn-primary">Xác nhận duyệt kiểm kê</button>
+</form>

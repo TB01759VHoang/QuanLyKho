@@ -1,0 +1,36 @@
+@using QuanLyKho.Data
+@model ListPage<DepartmentRequestSummary>
+@{ViewData["Title"]="Yêu cầu xuất nội bộ";}
+@if(ViewData["ShiftWarnings"] is string[] shifts&&shifts.Length>0){
+<p class="alert alert-warning">Còn dưới một giờ trực và còn phiếu chờ duyệt tại @string.Join(", ",shifts). Hãy bàn giao cho người trực tiếp theo.</p>}
+<div class="page-heading"><div><h1>@(ViewData["Own"] is true?"Yêu cầu tôi lập":ViewData["Work"] is true?"Việc xuất nội bộ của tôi":"Yêu cầu xuất nội bộ")</h1><p class="page-description">Phòng ban gửi yêu cầu → trưởng phòng duyệt → quản lý kho duyệt → kho cấp từng phần.</p></div>
+@if(Access.Can(User,Access.DepartmentCreate)){<a class="btn btn-primary" asp-action="Create">Lập yêu cầu</a>}</div>
+<div class="d-flex gap-3 flex-wrap my-3">@if(Access.Can(User,Access.DepartmentIssue)){<a class="btn btn-primary" asp-controller="DepartmentBatches" asp-action="Index" asp-route-warehouseId="@Model.Filter.WarehouseId">Soạn theo đợt</a><a asp-action="Receipts">Biên nhận của tôi</a>}
+@if(ViewData["Metrics"] is true){<a asp-action="Performance" asp-route-warehouseId="@Model.Filter.WarehouseId">Hiệu quả cấp nội bộ</a>}
+@if(Access.Can(User,Access.DepartmentApprove)||Access.Can(User,Access.DepartmentWarehouseApprove)){<a asp-controller="Work" asp-action="Review">Duyệt nhiều phiếu</a>}
+@if(Access.Can(User,Access.DepartmentApprove)){<a asp-controller="Work" asp-action="Delegations">Ủy quyền duyệt</a>}
+<a asp-action="Shortages">Hướng dẫn xử lý thiếu hàng</a>@if(User.IsInRole(Access.Admin)){<a asp-action="Departments">Phòng ban và tài khoản</a>}</div>
+@if(ViewData["Shared"] is QuanLyKho.Controllers.SharedLine[] shared){
+@if(shared.Length>0){
+<details class="panel mb-3"><summary>Phiếu được chia sẻ để phối hợp</summary>
+@foreach(var line in shared){<p>@line.RequestCode · @DepartmentRequestLabels.Status(line.Status) · @line.ProductCode · @InputNumbers.Display(line.Quantity) @line.UnitName</p>}
+</details>}
+@if(!Access.Can(User,Access.DepartmentApprove)&&!Access.Can(User,Access.DepartmentIssue)&&!Access.Can(User,Access.DepartmentWarehouseApprove)){<h2 class="h5">Yêu cầu của tôi</h2>}}
+@{bool work=ViewData["Work"] is true;}
+<section class="panel">
+<form class="row g-2 align-items-end mb-3" method="get">
+    @if(ViewData["Own"] is true){<input type="hidden" name="own" value="true">}
+    <input type="hidden" name="warehouseId" value="@Model.Filter.WarehouseId" />
+    <div class="col-md-4"><label class="form-label" for="request-search">Mã yêu cầu hoặc mục đích</label><input type="search" class="form-control" id="request-search" name="search" value="@Model.Filter.Search" /></div>
+    <div class="col-md-3"><label class="form-label" for="request-status">Trạng thái</label><select class="form-select" name="status" id="request-status">
+        <option value="">Tất cả</option>
+        @foreach(var state in new[]{"DRAFT","REVISION","SUBMITTED","DEPARTMENT_APPROVED","APPROVED","PARTIALLY_ISSUED","COMPLETED","CLOSED","CANCELLED","REJECTED"}){
+            <option value="@state" selected="@(Model.Filter.Status==state)">@DepartmentRequestLabels.Status(state)</option>
+        }
+    </select></div>
+    <div class="col-auto"><label class="form-check mb-2"><input type="checkbox" class="form-check-input" name="work" value="true" checked="@work" /> Việc của tôi</label></div>
+    <div class="col-auto"><button class="btn btn-primary" type="submit">Lọc phiếu</button> <a asp-action="Index" class="btn btn-link">Bỏ lọc</a></div>
+</form><div class="table-responsive"><table class="table"><thead><tr><th>Mã yêu cầu</th><th>Phòng ban</th><th>Kho cấp</th><th>Mục đích</th><th>Trạng thái</th></tr></thead><tbody>
+@foreach(var r in Model.Items){<tr><th><a asp-action="Details" asp-route-id="@r.Id" title="Xem chi tiết @r.Code" aria-label="Xem chi tiết @r.Code" class="document-open"><ui-icon name="eye" />@r.Code</a></th><td>@r.Department</td><td>@r.Warehouse</td><td>@r.Purpose</td><td>@DepartmentRequestLabels.Status(r.Status)@if(work){<small class="d-block">Lập @WarehouseTime.Format(r.CreatedAt)</small>}</td></tr>}
+</tbody></table></div>@if(Model.Items.Count==0){<p role="status">Chưa có yêu cầu trong phạm vi phòng ban hoặc kho được cấp.</p>}
+<nav aria-label="Phân trang yêu cầu" class="d-flex gap-3">@if(Model.Filter.Page>1){<a asp-route-warehouseId="@Model.Filter.WarehouseId" asp-route-status="@Model.Filter.Status" asp-route-work="@work" asp-route-own="@(ViewData["Own"] is true)" asp-route-search="@Model.Filter.Search" asp-route-page="@(Model.Filter.Page-1)">Trang trước</a>}<span>Trang @Model.Filter.Page / @Model.Filter.PageCount</span>@if(Model.Filter.Page<Model.Filter.PageCount){<a asp-route-warehouseId="@Model.Filter.WarehouseId" asp-route-status="@Model.Filter.Status" asp-route-work="@work" asp-route-own="@(ViewData["Own"] is true)" asp-route-search="@Model.Filter.Search" asp-route-page="@(Model.Filter.Page+1)">Trang sau</a>}</nav></section>

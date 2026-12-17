@@ -1,0 +1,46 @@
+@model DepartmentRequestDetails
+@{var r=Model.Request;}
+@if(Model.Review.Length>0){
+    var previous=Model.Review[0];
+    <details class="mt-3" open><summary>Đối chiếu lần trả sửa gần nhất</summary>
+    <p>@previous.Note</p>
+    @if(previous.WarehouseId!=r.WarehouseId){<p>Kho cũ @previous.WarehouseName · Kho mới @Model.Warehouse</p>}
+    @if(previous.Purpose!=r.Purpose){<p>Mục đích trước khi sửa · @previous.Purpose</p>}
+    <div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Trước khi sửa</th><th>Đề nghị</th><th>Hiện tại</th></tr></thead><tbody>
+    @foreach(var old in Model.Review){
+        var line=Model.Lines.FirstOrDefault(l=>l.ProductId==old.ProductId);
+        <tr><th>@old.Product @if(old.Targeted){<span class="d-block">Cần phản hồi · @old.Instruction</span>}</th>
+        <td>@InputNumbers.Display(old.Quantity) @old.Unit</td><td>@(old.Suggested?.ToString("0")??"—")</td>
+        <td>@(line==null?"Đã bỏ":InputNumbers.Display(line.Requested)+" "+line.Unit)
+        @if(!old.Targeted&&line?.Requested!=old.Quantity){<span class="d-block">Thay đổi thêm</span>}</td></tr>
+    }
+    @foreach(var extra in Model.Lines.Where(l=>Model.Review.All(o=>o.ProductId!=l.ProductId))){
+        <tr><th>@extra.Product</th><td colspan="2">Dòng mới</td><td>@extra.Requested @extra.Unit</td></tr>
+    }
+    </tbody></table></div>
+    @if(r.Status!="DRAFT"&&previous.Explanation!=null){<p><strong>Giải trình</strong> · @previous.Explanation</p>}
+    </details>
+}
+@if(Model.CanDepartmentApprove||Model.CanWarehouseApprove||Model.CanRecall){
+<details class="my-3"><summary>Yêu cầu chỉnh sửa</summary>
+<form asp-action="Transition" asp-route-id="@r.RequestId" method="post" class="mt-3">
+<input type="hidden" name="version" value="@Convert.ToBase64String(r.Version)"><input type="hidden" name="step" value="revision">
+@if(Model.Enhanced){
+    <label for="revision-kind" class="form-label">Nội dung cần sửa</label>
+    <select id="revision-kind" name="kind" class="form-select"><option value="quantity">Số lượng</option><option value="product">Sản phẩm</option><option value="warehouse">Kho cấp</option><option value="purpose">Mục đích</option></select>
+    <p class="form-text">Chọn các dòng cần sửa hoặc để trống để áp dụng cho toàn phiếu. Điền số đề nghị hoặc lời dặn cũng đánh dấu dòng.</p>
+    @for(int i=0;i<Model.Lines.Count;i++){
+        var l=Model.Lines[i];
+        <div class="row g-2 align-items-end mb-3">
+        <input type="hidden" name="review[@i].ProductId" value="@l.ProductId">
+        <div class="col-md-4"><label><input type="checkbox" class="form-check-input" name="review[@i].Selected" value="true"> @l.Product · @l.Requested @l.Unit</label></div>
+        <label class="col-md-3">Đề nghị (@l.Unit)<input type="number" class="form-control" min="1" name="review[@i].Suggested"></label>
+        <label class="col-md-5">Lời dặn cho dòng này<input class="form-control" name="review[@i].Instruction" maxlength="200"></label>
+        </div>
+    }
+}else{
+<label for="revision-product" class="form-label">Sản phẩm cần sửa</label><select id="revision-product" class="form-select mb-3" name="targetProductId"><option value="">Toàn bộ phiếu</option>@foreach(var line in Model.Lines){<option value="@line.ProductId">@line.Product</option>}</select>
+}
+<label for="revision-note" class="form-label">Lý do trả sửa</label><textarea id="revision-note" name="note" class="form-control" maxlength="450" required></textarea>
+<p class="form-text">Người lập sẽ sửa trên cùng mã phiếu. Khi gửi lại cần duyệt lại từ trưởng phòng.</p>
+<button type="submit" class="btn btn-outline-primary">Yêu cầu chỉnh sửa</button></form></details>}

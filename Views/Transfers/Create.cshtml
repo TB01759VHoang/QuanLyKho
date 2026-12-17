@@ -1,0 +1,34 @@
+@model TransferForm
+@{ViewData["Title"]="Lập chuyển kho";}
+<h1>Lập chuyển kho</h1>
+@if(Model.EditId==0){
+<form asp-action="Create" method="get" class="panel mb-3 row g-3 align-items-end">
+<div class="col-md-5"><label for="from" class="form-label">Kho nguồn</label><select asp-for="FromWarehouseId" name="fromWarehouseId" id="from" asp-items="Model.Warehouses" class="form-select"><option value="">Chọn kho nguồn</option></select></div>
+<div class="col-md-5"><label for="to" class="form-label">Kho đích</label><select asp-for="ToWarehouseId" name="toWarehouseId" id="to" asp-items="Model.Warehouses" class="form-select"><option value="">Chọn kho đích</option></select></div>
+<div class="col-md-2"><button type="submit" class="btn btn-outline-primary">Tải vị trí</button></div>
+</form>
+}
+@if(Model.FromWarehouseId>0 && Model.ToWarehouseId>0){
+<p>@Model.Warehouses.FirstOrDefault(w=>w.Value==Model.FromWarehouseId.ToString())?.Text → @Model.Warehouses.FirstOrDefault(w=>w.Value==Model.ToWarehouseId.ToString())?.Text</p>
+<form asp-action="@(Model.EditId==0 ? "Create" : "Edit")" asp-route-id="@(Model.EditId==0 ? (int?)null : Model.EditId)" method="post" class="panel">
+<input asp-for="Version" type="hidden">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<input asp-for="FromWarehouseId" type="hidden"><input asp-for="ToWarehouseId" type="hidden">
+<label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code>
+<div class="table-responsive"><table class="table" id="order-lines"><thead><tr><th>SKU và ô nguồn</th><th>Ô đích</th><th>Số chuyển</th><th>Xóa dòng</th></tr></thead><tbody>
+@for(int i=0;i<Model.Lines.Count;i++){
+<tr><td><select asp-for="Lines[i].StockId" class="form-select" required aria-label="SKU nguồn dòng @(i+1)"><option value="">Chọn tồn nguồn</option>@foreach(var stock in Model.Stock){<option value="@stock.StockId">@stock.Label · tồn @stock.Quantity</option>}</select><span asp-validation-for="Lines[i].StockId" class="text-danger"></span></td>
+<td><select asp-for="Lines[i].ToLocationId" asp-items="Model.Destinations" class="form-select" required aria-label="Ô đích dòng @(i+1)"><option value="">Chọn ô đích</option></select><span asp-validation-for="Lines[i].ToLocationId" class="text-danger"></span></td>
+<td><input asp-for="Lines[i].Quantity" type="number" min="1" step="1" required class="form-control" aria-label="Số chuyển dòng @(i+1)"><span asp-validation-for="Lines[i].Quantity" class="text-danger"></span></td>
+<td><button class="compact-action trash btn btn-outline-secondary remove-line" type="button" aria-label="Xóa" title="Xóa"><ui-icon name="trash" /><span class="visually-hidden">Xóa</span></button></td></tr>
+}
+</tbody></table></div>
+<div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-outline-primary" id="add-line">Thêm dòng</button><button type="submit" class="btn btn-primary"><ui-icon name="save" />Lưu phiếu chuyển</button></div>
+</form>
+}
+@section Scripts {<script src="~/js/order-lines.js" asp-append-version="true"></script>}
+
+
+
+
+

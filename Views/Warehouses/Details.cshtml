@@ -1,0 +1,51 @@
+@using QuanLyKho.Data
+@model WarehouseDetails
+@{ ViewData["Title"]=Model.Warehouse.WarehouseName; bool manage=Access.Can(User,Access.ManageCatalog); int id=Model.Warehouse.WarehouseId; }
+<a asp-action="Index">Danh sách kho</a><h1 class="mt-3">@Model.Warehouse.WarehouseName</h1>
+<section class="panel mb-3">
+<p><strong>@Model.Warehouse.WarehouseCode</strong> · @(Model.Warehouse.IsActive?"Đang hoạt động":"Ngừng hoạt động")</p>
+<p>Địa chỉ @(Model.Warehouse.Address??"chưa cập nhật") · Điện thoại @(Model.Warehouse.Phone??"chưa cập nhật")</p>
+@if(manage){
+<div class="d-flex gap-3"><a asp-action="Edit" asp-route-id="@id" class="btn btn-outline-primary"><ui-icon name="edit" />Sửa kho</a>
+<form asp-action="Delete" asp-route-id="@id" method="post" data-confirm="Xóa kho chưa có dữ liệu liên quan?"><button class="compact-action trash btn btn-link text-danger p-0" type="submit" aria-label="Xóa kho" title="Xóa kho"><ui-icon name="trash" /><span class="visually-hidden">Xóa kho</span></button></form></div>
+}
+</section>
+<section class="panel mb-3"><div class="d-flex justify-content-between flex-wrap gap-3"><h2 class="h4">Ô lưu trữ</h2>
+@if(manage){<a asp-action="Location" asp-route-warehouseId="@id" class="btn btn-primary">Thêm ô</a>}</div>
+<div class="table-responsive mt-3"><table class="table"><thead><tr><th>Khu</th><th>Kệ</th><th>Ô</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+@foreach(var place in Model.Locations){
+<tr><td>@place.Area</td><td>@place.Shelf</td><th>@place.Code</th><td>@(place.IsQuarantine?"Cách ly":"Thông thường")</td><td>@(place.IsActive?"Đang hoạt động":"Ngừng hoạt động")</td><td>
+@if(manage){<div class="row-actions"><a asp-action="Location" asp-route-warehouseId="@id" asp-route-id="@place.Id" class="compact-action edit detail-link" aria-label="Sửa @place.Code" title="Sửa @place.Code"><ui-icon name="edit" /><span class="visually-hidden">Sửa @place.Code</span></a><form asp-action="DeletePlace" asp-route-id="@id" method="post" data-confirm="Xóa ô chưa được sử dụng?"><input name="kind" value="location" type="hidden"><input name="placeId" value="@place.Id" type="hidden"><button class="compact-action trash btn btn-outline-danger" type="submit" aria-label="Xóa @place.Code" title="Xóa @place.Code"><ui-icon name="trash" /><span class="visually-hidden">Xóa @place.Code</span></button></form></div>}
+</td></tr>
+}
+</tbody></table></div>
+@if(Model.Locations.Count==0){<p>Chưa có ô lưu trữ.</p>}
+</section>
+@if(manage){
+<section class="panel mb-3"><h2 class="h4">Khu lưu trữ</h2>
+@foreach(var area in Model.Areas){
+<div class="d-flex gap-2 align-items-end flex-wrap mb-3">
+<form asp-action="Area" asp-route-id="@id" method="post" class="d-flex gap-2 align-items-end">
+<input name="areaId" value="@area.AreaId" type="hidden"><div><label class="form-label" for="area-@area.AreaId">Tên khu @area.AreaName</label><input name="name" id="area-@area.AreaId" value="@area.AreaName" maxlength="80" required class="form-control"></div><button class="btn btn-outline-primary" type="submit"><ui-icon name="save" />Lưu khu</button></form>
+<form asp-action="DeletePlace" asp-route-id="@id" method="post" data-confirm="Xóa khu chưa có kệ?"><input name="kind" value="area" type="hidden"><input name="placeId" value="@area.AreaId" type="hidden"><button class="compact-action trash btn btn-outline-danger" type="submit" aria-label="Xóa khu @area.AreaName" title="Xóa khu @area.AreaName"><ui-icon name="trash" /><span class="visually-hidden">Xóa khu @area.AreaName</span></button></form>
+</div>
+}
+<form asp-action="Area" asp-route-id="@id" method="post" class="d-flex gap-2 align-items-end flex-wrap">
+<div><label class="form-label" for="area-name">Tên khu mới</label><input name="name" id="area-name" required maxlength="80" class="form-control"></div><button class="btn btn-primary" type="submit">Thêm khu</button></form>
+</section>
+<section class="panel"><h2 class="h4">Kệ</h2>
+@foreach(var shelf in Model.Shelves){
+<div class="d-flex gap-2 align-items-end flex-wrap mb-3">
+<form asp-action="Shelf" asp-route-id="@id" method="post" class="d-flex gap-2 align-items-end">
+<input name="shelfId" value="@shelf.ShelfId" type="hidden"><input name="areaId" value="@shelf.AreaId" type="hidden">
+<div><label class="form-label" for="shelf-@shelf.ShelfId">@Model.Areas.First(a=>a.AreaId==shelf.AreaId).AreaName / mã kệ</label><input name="code" id="shelf-@shelf.ShelfId" value="@shelf.ShelfCode" maxlength="30" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code></div><button class="btn btn-outline-primary" type="submit"><ui-icon name="save" />Lưu kệ</button></form>
+<form asp-action="DeletePlace" asp-route-id="@id" method="post" data-confirm="Xóa kệ chưa có ô?"><input name="kind" value="shelf" type="hidden"><input name="placeId" value="@shelf.ShelfId" type="hidden"><button class="compact-action trash btn btn-outline-danger" type="submit" aria-label="Xóa kệ @shelf.ShelfCode" title="Xóa kệ @shelf.ShelfCode"><ui-icon name="trash" /><span class="visually-hidden">Xóa kệ @shelf.ShelfCode</span></button></form>
+</div>
+}
+<form asp-action="Shelf" asp-route-id="@id" method="post" class="row g-2 align-items-end">
+<div class="col-md-5"><label for="shelf-area" class="form-label">Khu của kệ mới</label><select id="shelf-area" name="areaId" class="form-select" required><option value="">Chọn khu</option>@foreach(var area in Model.Areas){<option value="@area.AreaId">@area.AreaName</option>}</select></div>
+<div class="col-md-4"><label for="shelf-code" class="form-label">Mã kệ mới</label><input id="shelf-code" name="code" maxlength="30" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code></div><div class="col-md-3"><button class="btn btn-primary" type="submit">Thêm kệ</button></div>
+</form></section>
+}
+
+

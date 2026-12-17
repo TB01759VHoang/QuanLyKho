@@ -1,0 +1,99 @@
+@using QuanLyKho.Data
+@model CountDetails
+@inject DocumentLotHttpGate LotGate
+@{ViewData["Title"]=Model.Check.CheckCode;}
+<a asp-action="Index">Danh sách kiểm kê</a><h1 class="mt-3">@Model.Check.CheckCode</h1>
+@if(LotGate.IsEnabled&&Model.Check.Status=="COUNTING"&&Access.Can(User,Access.Count)){<p><a asp-controller="LotDocuments" asp-action="Count" asp-route-id="@Model.Check.StockCheckId" class="btn btn-outline-primary">Kiểm kê theo lô · hai lượt</a></p>}
+@if(Model.Check.Status!="CANCELLED"){@await Html.PartialAsync("_Workflow",(new[]{"Ghi số đếm","Chờ duyệt","Chờ ghi sổ","Hoàn tất"},Model.Check.Status=="CLOSED"?3:Model.Check.Status=="APPROVED"?2:Model.Lines.Count>0&&Model.Lines.All(line=>line.ActualQuantity.HasValue)?1:0))}
+
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<partial name="_Shortage" model="Model" />
+@if(Model.Changes.Length>0){
+    <section class="panel mb-3"><h2 class="h5">Kho đã thay đổi từ lúc chụp</h2>
+    <p>Không ghi điều chỉnh trên số cũ. Đối chiếu biến động và đếm lại trong phiên mới. Phiên này vẫn được lưu để tra cứu.</p>
+    <ul>@foreach(var m in Model.Changes){<li>@m.Code · @m.Location · @m.Before → @(m.Current?.ToString("0.##")??"Không còn dòng tồn") @if(m.ChangedAt is DateTime time){<span> · @WarehouseTime.Format(time)</span>}</li>}</ul>
+    <a asp-action="Create" asp-route-warehouseId="@Model.Check.WarehouseId" class="btn btn-outline-primary">Chụp lại tồn kho</a></section>
+}
+<section class="panel mb-3"><p>@Model.Warehouse · <strong><status-badge value="@Model.Check.Status" /></strong></p>
+@if(Model.Check.Status=="COUNTING" && Access.Can(User,Access.Count) && Model.Review?.Lines.Any(line => line.RecountQuantity.HasValue) != true && Model.Shortage?.CanEdit != false){
+<form asp-action="Record" asp-route-id="@Model.Check.StockCheckId" method="post">
+<div class="table-responsive"><table class="table"><thead><tr><th>SKU</th><th>Ô</th><th>Tồn lúc chụp</th><th>Thực tế</th></tr></thead><tbody>
+@for(int i=0;i<Model.Lines.Count;i++){
+var row=Model.Lines[i];
+<tr><td>@row.Product<input name="lines[@i].Id" type="hidden" value="@row.Id"></td><td>@row.Location</td><td>@row.SystemQuantity</td>
+<td><input name="lines[@i].ActualQuantity" type="number" min="0" step="1" value="@row.ActualQuantity?.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control" aria-label="Đếm thực tế dòng @(i+1)"></td></tr>
+}
+</tbody></table></div><button class="btn btn-outline-primary" type="submit"><ui-icon name="save" />Lưu số đếm</button></form>
+}else{
+<div class="table-responsive"><table class="table"><thead><tr><th>SKU</th><th>Ô</th><th>Hệ thống</th><th>Thực tế</th><th>Chênh lệch</th></tr></thead><tbody>
+@foreach(var row in Model.Lines){<tr><td>@row.Product</td><td>@row.Location</td><td>@row.SystemQuantity</td><td>@row.ActualQuantity</td><td>@(row.ActualQuantity-row.SystemQuantity)</td></tr>}
+</tbody></table></div>
+}
+</section>
+@if(Model.Review is { } review){
+<section class="panel mb-3">
+    <h2 class="h4">Đếm lại và xử lý chênh lệch</h2>
+    @if(review.Approver is { } approver){<p>Người duyệt <strong>@approver</strong> · @Model.Check.ReviewedAt?.AddHours(7).ToString("dd/MM/yyyy HH:mm")</p>}
+    @foreach(var gap in review.Shortages){
+        <p class="alert alert-warning" role="status">SKU <strong>@gap.ProductCode</strong> thiếu @(-gap.AfterRecount) so với lượng đã giữ. Quản lý điều phối hàng hoặc xử lý phần chưa xuất trên đơn liên quan.</p>
+    }
+    @if(review.Orders.Count>0){
+        <h3 class="h5">Đơn bán cần xử lý</h3>
+        @foreach(var order in review.Orders){
+            <div class="related-document flex-wrap">
+                <span class="code">@order.Code</span>
+                <a asp-controller="Sales" asp-action="Details" asp-route-id="@order.SalesOrderId" class="compact-action eye detail-link" aria-label="Xem chi tiết @order.Code" title="Xem chi tiết @order.Code"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a>
+                <span>Đang giữ ở SKU liên quan @order.Held.ToString("0.##")</span>
+                <span>@(order.Owner ?? "Chưa nhận xử lý")</span>
+            </div>
+            @if(order.Resolution is not null){<p>@order.Resolution</p>}
+            @if(order.AssignedEmployeeId is null || order.AssignedEmployeeId.Value.ToString()==User.FindFirst(Access.EmployeeClaim)?.Value || User.IsInRole(Access.Admin)){
+                <form asp-action="SaveShortageTask" asp-route-id="@Model.Check.StockCheckId" method="post" class="d-flex align-items-end gap-2 flex-wrap mb-3">
+                    <input type="hidden" name="orderId" value="@order.SalesOrderId">
+                    @if(order.AssignedEmployeeId is not null){
+                        <div><label class="form-label" for="resolution-@order.SalesOrderId">Kết quả xử lý</label>
+                        <input class="form-control" name="resolution" id="resolution-@order.SalesOrderId" maxlength="250" value="@order.Resolution" required></div>
+                    }
+                    <button class="btn btn-outline-primary" type="submit">@(order.AssignedEmployeeId is null ? "Nhận xử lý" : "Lưu kết quả")</button>
+                </form>
+            }
+        }
+    }
+    @foreach(var line in review.Lines.Where(row => row.Required)){
+        <div class="py-3 border-bottom">
+            <strong>@line.Product · @line.Location</strong>
+            <div>Số đếm lần 1 <strong>@line.FirstQuantity</strong> · @line.FirstCounter · @line.FirstRecordedAt?.AddHours(7).ToString("dd/MM/yyyy HH:mm")</div>
+            @if(line.RecountQuantity.HasValue){
+                <div>Số đếm lần 2 <strong>@line.RecountQuantity</strong> · @line.RecountCounter · @line.RecountRecordedAt?.AddHours(7).ToString("dd/MM/yyyy HH:mm")</div>
+            }else if(line.CanRecount){
+                <form asp-action="Recount" asp-route-id="@Model.Check.StockCheckId" method="post" class="row align-items-end g-2 mt-2">
+                    <input type="hidden" name="lineId" value="@line.Id">
+                    <div class="col-auto"><label class="form-label" for="recount-line-@line.Id">Số đếm lần 2</label>
+                        <input id="recount-line-@line.Id" name="quantity" type="number" min="0" step="1" class="form-control" required></div>
+                    <div class="col-auto"><button type="submit" class="btn btn-outline-primary"><ui-icon name="save" />Lưu số đếm lần 2</button></div>
+                </form>
+            }else{<div class="text-muted">Chờ nhân viên khác đếm lại sau khi lưu đủ số đếm lần đầu.</div>}
+        </div>
+    }
+    @if(!review.Lines.Any(line => line.Required)){<p class="mb-0">Chưa có dòng cần đếm lại.</p>}
+</section>
+}
+@if(Model.Check.Status=="COUNTING" && Model.Changes.Length==0 && Access.Can(User,Access.ApproveCount)){
+<section class="panel"><h2 class="h4">Duyệt kết quả kiểm kê</h2>
+<p>Duyệt sẽ kiểm tra số dư lúc chụp, tạo điều chỉnh cho các dòng chênh lệch hoặc đóng phiên đã khớp.</p>
+<form asp-action="Approve" asp-route-id="@Model.Check.StockCheckId" method="post"><label for="reason" class="form-label">Lý do duyệt</label><input name="reason" id="reason" maxlength="250" required class="form-control mb-3"><button class="btn btn-primary" type="submit">Duyệt kiểm kê</button></form></section>
+}
+@if(Model.Adjustment is not null){
+<section class="panel mt-3"><h2 class="h4">Điều chỉnh @Model.Adjustment.AdjustmentCode</h2><p><status-badge value="@Model.Adjustment.Status" /> · @Model.Adjustment.Reason</p>
+@if(Model.PostingId is long postingId){<p>Mã ghi sổ <strong>@postingId</strong></p>}
+@if((Model.Adjustment.Status=="APPROVED" || Model.Adjustment.Status=="COMPLETED" && Model.Check.Status!="CLOSED") && Access.Can(User,Access.PostCount)){
+<p>Chốt điều chỉnh sẽ cộng hoặc trừ các chênh lệch tại vị trí tương ứng.</p>
+<form asp-action="Post" asp-route-id="@Model.Check.StockCheckId" method="post"><input name="requestId" type="hidden" value="@Model.RequestId"><button class="btn btn-primary" type="submit">Xác nhận chốt kiểm kê</button></form>
+}
+</section>
+}
+
+
+
+
+

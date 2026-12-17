@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "databaseName": "QuanLyKho_Integration_PublicDemo",
+  "capturedUtc": "2026-12-17T07:17:19.7088979Z",
+  "backupFile": "QuanLyKho_Current.bak",
+  "sha256": "83C7674E9B66FA5CE28B9216850C6D41E3461DE9EF9E3D12B7BBBD77E93B9FBA",
+  "bytes": 18145280,
+  "sqlServerMajorVersion": 17,
+  "files": [
+    {
+      "logicalName": "QuanLyKho_Integration_Demo",
+      "fileId": 1,
+      "fileType": "D"
+    },
+    {
+      "logicalName": "QuanLyKho_Integration_Demo_log",
+      "fileId": 2,
+      "fileType": "L"
+    }
+  ],
+  "verification": {
+    "copyOnly": true,
+    "restoreVerifyOnly": true,
+    "restoredCheckDb": true,
+    "stockEqualToCapture": true,
+    "originalCredentialsRemoved": true,
+    "backupChecksum": true
+  },
+  "snapshotCounts": {
+    "REQUESTS": 8,
+    "POSTINGS": 27,
+    "PRODUCTS": 15,
+    "TABLES": 129,
+    "USERS": 24
+  }
+}

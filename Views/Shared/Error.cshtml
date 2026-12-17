@@ -1,0 +1,22 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "Chưa thể hoàn tất yêu cầu";
+}
+
+<section class="panel" aria-labelledby="error-title">
+    <div class="page-heading"><div>
+        <h1 id="error-title">Chưa thể hoàn tất yêu cầu</h1>
+        <p class="page-description">Đã có lỗi khi xử lý. Bạn có thể quay về tổng quan để tiếp tục.</p>
+    </div></div>
+    <p>Nếu bạn vừa lưu hoặc chốt phiếu, hãy kiểm tra chứng từ và lịch sử trước khi thực hiện lại.</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="page-description">Khi cần hỗ trợ, hãy cung cấp mã tham chiếu <code>@Model.RequestId</code>.</p>
+    }
+    <div class="d-flex flex-wrap gap-3 mt-4">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Về tổng quan</a>
+        <a asp-controller="Help" asp-action="Index" class="btn btn-outline-secondary">Xem hướng dẫn</a>
+    </div>
+</section>
+
+

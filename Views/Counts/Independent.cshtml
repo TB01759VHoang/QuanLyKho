@@ -1,0 +1,10 @@
+@model CountDetails
+@{ViewData["Title"]="Đếm lại độc lập";}
+<h1>Đếm lại · @Model.Check.CheckCode</h1>
+<p>@Model.Warehouse · Nhập số thực đếm, kể cả khi bằng 0. Kết quả lần đầu được mở sau khi gửi đủ các dòng đếm lại.</p>
+@foreach(var line in Model.Review!.Lines.Where(l=>l.CanRecount)){
+<form method="post" asp-action="Recount" asp-route-id="@Model.Check.StockCheckId" class="d-flex gap-2 flex-wrap align-items-end py-3 border-top">
+<input type="hidden" name="lineId" value="@line.Id">
+<label>@line.Product · @line.Location<input type="number" class="form-control" name="quantity" min="0" step="1" required></label>
+<button class="btn btn-primary">Nộp lần đếm thứ hai</button></form>}
+<a asp-action="Index">Danh sách kiểm kê</a>

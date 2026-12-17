@@ -1,0 +1,45 @@
+@using QuanLyKho.Data
+@model LotCountPage
+@{ViewData["Title"]="Kiểm kê theo lô";var preview=Model.Preview;}
+<a asp-controller="Counts" asp-action="Details" asp-route-id="@Model.Id">Về phiếu kiểm kê</a>
+<h1 class="mt-3">Kiểm kê theo lô</h1>
+@await Html.PartialAsync("_Notice")
+<p>Ngày kho @preview.WarehouseDate.ToString("yyyy-MM-dd") · bản đếm @preview.Revision. Hai lượt đếm cần nhân viên độc lập; người duyệt kiểm tra toàn bộ chênh lệch trước khi tạo điều chỉnh.</p>
+@if(!preview.IsCaptured)
+{
+<form asp-action="CaptureCount" asp-route-id="@Model.Id" method="post" class="panel">
+<input type="hidden" name="RequestId" value="@Guid.NewGuid()"><input type="hidden" name="SourceVersion" value="@preview.SourceVersion"><input type="hidden" name="PolicyVersion" value="@preview.PolicyVersion"><input type="hidden" name="WarehouseDate" value="@preview.WarehouseDate.ToString("yyyy-MM-dd")">
+<p>Chụp tồn tại thời điểm bắt đầu. Nếu tồn hoặc chính sách thay đổi sau đó, hệ thống sẽ dừng để đối soát.</p>
+<button type="submit" class="btn btn-primary">Chụp tồn để bắt đầu đếm lô</button>
+</form>
+}
+else
+{
+@foreach(var cell in preview.Snapshot.Cells)
+{
+    var rows=preview.Snapshot.Balances.Where(x=>x.StockCheckDetailId==cell.StockCheckDetailId).ToArray();
+    int?[] keys=rows.Length==0?new int?[]{null}:rows.Select(x=>(int?)x.LotId).ToArray();
+    var first=preview.FirstCounts.Where(x=>x.StockCheckDetailId==cell.StockCheckDetailId).ToArray();
+    var second=preview.SecondCounts.Where(x=>x.StockCheckDetailId==cell.StockCheckDetailId).ToArray();
+    var round=first.Length==keys.Length?LotCountRound.Second:LotCountRound.First;
+    <section class="panel mb-3">
+    <h2 class="h4">@Model.Products.GetValueOrDefault(cell.ProductId) · ô @Model.Locations.GetValueOrDefault(cell.LocationId)</h2>
+    <p>Tồn khi chụp @cell.SystemQuantity.ToString("0.##") · đã lưu lượt 1: @first.Length/@keys.Length lô · lượt 2: @second.Length/@keys.Length lô.</p>
+    <form asp-action="SaveCount" asp-route-id="@Model.Id" method="post">
+    <input type="hidden" name="RequestId" value="@Guid.NewGuid()"><input type="hidden" name="ExpectedRevision" value="@preview.Revision"><input type="hidden" name="SourceVersion" value="@preview.SourceVersion"><input type="hidden" name="PolicyVersion" value="@preview.PolicyVersion"><input type="hidden" name="WarehouseDate" value="@preview.WarehouseDate.ToString("yyyy-MM-dd")"><input type="hidden" name="DetailId" value="@cell.StockCheckDetailId"><input type="hidden" name="Round" value="@round">
+    <div class="table-responsive"><table class="table"><thead><tr><th>Lô</th><th>Thông tin</th><th>Đếm 1 / đếm 2 đã lưu</th><th>Lượng đếm thực tế</th></tr></thead><tbody>
+    @for(int i=0;i<keys.Length;i++)
+    {
+        var lotId=keys[i];var balance=rows.FirstOrDefault(x=>x.LotId==lotId);var inputId=$"count-{cell.StockCheckDetailId}-{i}";
+        <tr><td>@(balance?.LotCode??"Ô không có dòng tồn lô")<input type="hidden" name="Lines[@i].LotId" value="@lotId"></td>
+        <td>@(balance?.IsUnknown==true?"Chưa xác minh lô":"") @(balance?.IsQuarantine==true?"Cách ly":"") @if(balance?.ExpiryDate is DateOnly expiry){<span>HSD @expiry.ToString("yyyy-MM-dd")</span>}</td>
+        <td>@(first.FirstOrDefault(x=>x.LotId==lotId)?.Quantity.ToString("0.##")??"—") / @(second.FirstOrDefault(x=>x.LotId==lotId)?.Quantity.ToString("0.##")??"—")</td>
+        <td><label class="visually-hidden" for="@inputId">Lượng đếm lô @(balance?.LotCode??"trống")</label><input id="@inputId" name="Lines[@i].Quantity" type="number" step="1" min="0" class="form-control" required></td></tr>
+    }
+    </tbody></table></div>
+    @if(second.Length!=keys.Length){<button type="submit" class="btn btn-primary">Lưu lượt @(round==LotCountRound.First?"1":"2") của ô này</button>}
+    else{<p class="text-success">Đã có hai lượt đếm cho ô này.</p>}
+    </form></section>
+}
+@if(Access.Can(User,Access.ApproveCount)){<a asp-action="ReviewCount" asp-route-id="@Model.Id" class="btn btn-outline-primary">Đối chiếu và duyệt kiểm kê</a>}
+}

@@ -1,0 +1,11 @@
+.lot-source summary { cursor: pointer; min-height: 44px; padding-block: .5rem; }
+.lot-source button, .lot-source input { min-height: 44px; }
+.lot-source fieldset { min-width: 0; }
+.lot-source .source-line { border-top: 1px solid var(--bs-border-color); padding-top: 1rem; margin-block: 1rem; }
+.lot-source .source-quantity { width: min(100%, 28rem); }
+.lot-source .source-identity, .lot-source legend, .lot-source h2, .lot-source p, .lot-source li { overflow-wrap: anywhere; }
+.lot-source [aria-invalid="true"] { border-color: var(--bs-danger); }
+.lot-source [data-source-error] { display: block; font-size: 1rem; }
+.lot-source [data-source-error] a { color: inherit; font-size: inherit; text-decoration: underline; }
+.lot-source .source-inline-error { color: var(--bs-danger-text-emphasis, var(--bs-danger)); margin-block: .25rem .5rem; }
+.lot-source [hidden] { display: none !important; }

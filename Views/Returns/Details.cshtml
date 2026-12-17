@@ -1,0 +1,268 @@
+@using QuanLyKho.Data
+@model ReturnDetailsModel
+@{ViewData["Title"]=Model.Code;}
+<a asp-action="Index" asp-route-kind="@Model.Kind">@(Model.Kind=="customer"?"Nhận hàng khách trả":"Xuất trả nhà cung cấp")</a><h1 class="mt-3">@Model.Code</h1>
+@if(Model.Status=="APPROVED" && Access.Can(User,Access.ReturnWrite)){
+<div class="d-flex gap-3 align-items-center flex-wrap mb-3">
+<a asp-action="Edit" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" class="btn btn-outline-primary"><ui-icon name="edit" />Sửa phiếu chưa chốt</a>
+<form asp-action="Cancel" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" method="post" data-confirm="Hủy phiếu trả chưa chốt?"><button class="btn btn-outline-danger" type="submit">Hủy phiếu chưa chốt</button></form>
+</div>
+}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+@if(TempData["LotDraftSuccess"] is string lotDraftSuccess){<div class="alert alert-success mt-3" role="status">@lotDraftSuccess</div>}
+@if(TempData["LotDraftError"] is string lotDraftError){<div class="alert alert-danger mt-3" role="alert" tabindex="-1">@lotDraftError</div>}
+<section class="panel"><p>@Model.Warehouse · @if(Model.PostingId.HasValue){<strong>@(Model.Kind=="customer"?"Đã nhập hàng trả":"Đã xuất trả nhà cung cấp")</strong>}else{<status-badge value="@Model.Status" />} · @Model.Reason</p>
+@if(Access.Can(User,Model.Kind=="customer"?Access.SalesRead:Access.PurchaseRead)){
+@if(Model.Kind=="customer"){<div class="source-document"><span>Phiếu xuất gốc</span><a asp-controller="Exports" asp-action="Details" asp-route-id="@Model.SourceId" class="compact-action eye detail-link" aria-label="Xem chi tiết phiếu xuất gốc" title="Xem chi tiết phiếu xuất gốc"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></div>}else{<div class="source-document"><span>Phiếu nhập gốc</span><a asp-controller="Imports" asp-action="Details" asp-route-id="@Model.SourceId" class="compact-action eye detail-link" aria-label="Xem chi tiết phiếu nhập gốc" title="Xem chi tiết phiếu nhập gốc"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></div>}
+}else{<p class="form-text">Chứng từ gốc thuộc phạm vi của bộ phận @(Model.Kind=="customer"?"bán hàng":"mua hàng").</p>}
+@if(ViewData["Follow"] is QuanLyKho.Controllers.FollowPanel progress){
+<div class="return-state" aria-label="Tiến độ xử lý">
+<span><b>Hoàn tiền</b> @(progress.Lines.Any(l=>l.RefundOpen>0)?(Model.Kind=="customer"?"Chờ chi":"Chờ thu"):progress.Lines.Any(l=>l.Refunded>0)?"Đã xác nhận":"Chưa phát sinh")</span>
+<span><b>Đổi hàng</b> @(progress.Lines.Any(l=>l.ExchangeOpen>0)?"Đang chờ":progress.Lines.Any(l=>l.Exchanged>0)?"Đã chốt phiếu bù":"Chưa phát sinh")</span>
+@if(progress.Lines.Any(l=>l.Damaged||l.Linked>0)){<span><b>Hàng lỗi</b> @(progress.Lines.Any(l=>l.Damaged&&l.Linked<l.Quantity)?"Còn chờ liên kết":"Đã liên kết")</span>}
+</div>
+@if(progress.Lines.Any(l=>l.Remaining>0)){<a href="#resolution">Chọn phương án cho phần còn lại</a>}
+}
+<div class="table-responsive mt-3"><table class="table"><thead><tr><th>Sản phẩm</th><th>Ô</th><th>Số trả</th><th>Tình trạng</th></tr></thead><tbody>
+@foreach(var line in Model.Lines){<tr><td>@line.Product</td><td>@line.Location</td><td>@line.Quantity</td><td>@(line.Condition switch { "DAMAGED"=>"Hỏng","GOOD"=>"Tốt",_=>"—" })</td></tr>}
+</tbody></table></div>
+@if(Model.ShowCustomerLotDraft&&Model.Kind=="customer"&&Model.Status=="APPROVED")
+{
+    <section class="panel mt-4" aria-labelledby="customer-lot-draft-title">
+        <h2 id="customer-lot-draft-title">Phân bổ hàng khách trả theo lô</h2>
+        <p>Chọn các lô xuất gốc cho từng dòng trả. Lưu phân bổ chỉ lưu bản nháp; thao tác này chưa thay đổi tồn kho và chưa ghi sổ.</p>
+        @if(Model.CustomerLotDraftNotice is string lotDraftNotice)
+        {
+            <div class="alert alert-warning" role="alert">@lotDraftNotice</div>
+        }
+        else if(Model.CustomerLotDraft is { } lotDraft)
+        {
+            @if(lotDraft.SavedDraftIsStale)
+            {
+                <div class="alert alert-warning" role="alert">Nguồn hoặc dòng trả đã thay đổi sau lần lưu trước. Hãy đối chiếu lại từng lô trước khi lưu bản nháp mới.</div>
+            }
+            else if(lotDraft.HasSavedDraft)
+            {
+                <p class="text-success" role="status">Đã có bản nháp phân bổ phiên bản @lotDraft.Revision.</p>
+            }
+            <form asp-action="SaveCustomerLotDraft" asp-route-id="@Model.Id" method="post" class="panel">
+                <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
+                <input type="hidden" name="ExpectedRevision" value="@lotDraft.Revision">
+                <input type="hidden" name="ExpectedSourceVersion" value="@lotDraft.SourceVersion">
+                <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+                @{var rowCount=lotDraft.Sources.Sum(source=>lotDraft.Origins.Count(origin=>origin.ExportDetailId==source.ExportDetailId
+                    &&origin.ProductId==source.ProductId&&origin.ExportedQuantity>origin.ReturnedQuantity));}
+                @foreach(var source in lotDraft.Sources)
+                {
+                    var rowBase=lotDraft.Sources.TakeWhile(candidate=>candidate.ReturnDetailId!=source.ReturnDetailId)
+                        .Sum(candidate=>lotDraft.Origins.Count(origin=>origin.ExportDetailId==candidate.ExportDetailId
+                            &&origin.ProductId==candidate.ProductId&&origin.ExportedQuantity>origin.ReturnedQuantity));
+                    var currentOrigins=lotDraft.Origins.Where(origin=>origin.ExportDetailId==source.ExportDetailId&&origin.ProductId==source.ProductId)
+                        .Where(origin=>origin.ExportedQuantity>origin.ReturnedQuantity)
+                        .OrderBy(origin=>origin.ExpiryDate).ThenBy(origin=>origin.LotId).ToArray();
+                    <fieldset class="mb-4">
+                        <legend class="h5">@source.ProductLabel · trả @source.Quantity.ToString("0.##") · @(source.Condition=="DAMAGED"?"hỏng":"tốt")</legend>
+                        <p class="text-muted">Dòng trả @source.ReturnDetailId · ô nhận đã chọn ở phiếu: @source.LocationId. Phân bổ phải khớp đúng tổng lượng dòng này.</p>
+                        @if(currentOrigins.Length==0)
+                        {
+                            <p class="text-danger" role="alert">Không còn lô xuất gốc đủ điều kiện cho dòng này.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <thead><tr><th scope="col">Lô xuất gốc</th><th scope="col">Đã trả / còn có thể trả</th><th scope="col">Lượng phân bổ</th></tr></thead>
+                                    <tbody>
+                                    @foreach(var row in currentOrigins.Select((origin,index)=>new{Origin=origin,Index=rowBase+index}))
+                                    {
+                                        var origin=row.Origin;
+                                        var rowIndex=row.Index;
+                                        var existing=lotDraft.CurrentAllocations.FirstOrDefault(allocation=>allocation.ReturnDetailId==source.ReturnDetailId
+                                            &&allocation.SourcePostingId==origin.PostingId&&allocation.LotId==origin.LotId);
+                                        var remaining=origin.ExportedQuantity-origin.ReturnedQuantity;
+                                        var quantityId=$"customer-lot-quantity-{rowIndex}";
+                                        <tr>
+                                            <td>@origin.LotCode <span class="text-muted">@if(origin.ManufactureDate is DateOnly made){<text>· SX @made.ToString("yyyy-MM-dd") </text>}@if(origin.ExpiryDate is DateOnly expiry){<text>· HSD @expiry.ToString("yyyy-MM-dd")</text>}</span></td>
+                                            <td>@origin.ReturnedQuantity.ToString("0.##") / @remaining.ToString("0.##")</td>
+                                            <td>
+                                                <input type="hidden" name="Lines[@rowIndex].ReturnDetailId" value="@source.ReturnDetailId">
+                                                <input type="hidden" name="Lines[@rowIndex].SourcePostingId" value="@origin.PostingId">
+                                                <input type="hidden" name="Lines[@rowIndex].LotId" value="@origin.LotId">
+                                                <label class="visually-hidden" for="@quantityId">Lượng lô @origin.LotCode cho dòng trả @source.ReturnDetailId</label>
+                                                <input id="@quantityId" class="form-control" name="Lines[@rowIndex].Quantity" type="number" min="0" max="@remaining.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="1" value="@((existing?.Quantity??0m).ToString(System.Globalization.CultureInfo.InvariantCulture))" inputmode="numeric">
+                                            </td>
+                                        </tr>
+                                    }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </fieldset>
+                }
+                @if(rowCount==0)
+                {
+                    <p class="text-muted">Chưa có lô xuất gốc khả dụng để phân bổ.</p>
+                    <button class="btn btn-primary" type="submit" disabled><ui-icon name="save" />Lưu phân bổ lô</button>
+                }
+                else
+                {
+                    <button class="btn btn-primary" type="submit"><ui-icon name="save" />Lưu phân bổ lô</button>
+                }
+            </form>
+        }
+    </section>
+}
+@if(Model.ShowSupplierLotDraft&&Model.Kind=="supplier"&&Model.Status=="APPROVED")
+{
+    <section class="panel mt-4" aria-labelledby="supplier-lot-draft-title">
+        <h2 id="supplier-lot-draft-title">Phân bổ hàng trả nhà cung cấp theo lô</h2>
+        <p>Chọn đúng lô của phiếu nhập gốc cho từng dòng trả. Lưu ở đây chỉ tạo bản nháp; chưa trừ tồn, không thay đổi lượng giữ và chưa ghi sổ.</p>
+        @if(Model.SupplierLotDraftNotice is string supplierLotDraftNotice)
+        {
+            <div class="alert alert-warning" role="alert">@supplierLotDraftNotice</div>
+        }
+        else if(Model.SupplierLotDraft is { } lotDraft)
+        {
+            @if(lotDraft.SavedDraftIsStale)
+            {
+                <div class="alert alert-warning" role="alert">Nguồn nhập, chính sách kho, ngày kho hoặc số dư lô đã đổi sau lần lưu trước. Đối chiếu lại từng lô trước khi lưu bản nháp mới.</div>
+            }
+            else if(lotDraft.HasSavedDraft)
+            {
+                <p class="text-success" role="status">Đã có bản nháp phân bổ phiên bản @lotDraft.Revision.</p>
+            }
+            <p>Ngày kho: <strong>@lotDraft.WarehouseDate.ToString("yyyy-MM-dd")</strong>. Các ô chọn chỉ dùng lượng cơ sở và số dư do máy chủ nạp.</p>
+            <form asp-action="SaveSupplierLotDraft" asp-route-id="@Model.Id" method="post" class="panel">
+                <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
+                <input type="hidden" name="ExpectedRevision" value="@lotDraft.Revision">
+                <input type="hidden" name="ExpectedSourceVersion" value="@lotDraft.SourceVersion">
+                <input type="hidden" name="ExpectedPolicyVersion" value="@lotDraft.PolicyVersion">
+                <input type="hidden" name="ExpectedWarehouseDate" value="@lotDraft.WarehouseDate.ToString("yyyy-MM-dd")">
+                <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+                @{
+                    var rowCount=lotDraft.Sources.Sum(source=>
+                    {
+                        var receipt=lotDraft.Receipts.FirstOrDefault(row=>row.ImportDetailId==source.ImportDetailId&&row.ProductId==source.ProductId);
+                        bool rejected=receipt?.BadQuantity>0;
+                        return lotDraft.Origins.Count(origin=>
+                        {
+                            if(origin.ImportDetailId!=source.ImportDetailId||origin.ProductId!=source.ProductId)return false;
+                            decimal allowed=rejected?origin.BadQuantity:origin.GoodQuantity;
+                            var balance=lotDraft.Balances.FirstOrDefault(item=>item.Lot.ProductId==source.ProductId
+                                &&item.Lot.LocationId==source.LocationId&&item.Lot.LotId==origin.LotId);
+                            return allowed>origin.ReturnedQuantity&&balance is not null&&balance.Lot.IsActive&&balance.Lot.IsVerified
+                                &&(!rejected||balance.Lot.IsQuarantine)&&balance.Lot.Available>0;
+                        });
+                    });
+                }
+                @foreach(var source in lotDraft.Sources)
+                {
+                    var receipt=lotDraft.Receipts.FirstOrDefault(row=>row.ImportDetailId==source.ImportDetailId&&row.ProductId==source.ProductId);
+                    var priorSources=lotDraft.Sources.TakeWhile(candidate=>candidate.PurchaseReturnDetailId!=source.PurchaseReturnDetailId);
+                    var rowBase=priorSources.Sum(candidate=>lotDraft.Origins.Count(origin=>origin.ImportDetailId==candidate.ImportDetailId
+                        &&origin.ProductId==candidate.ProductId));
+                    var currentOrigins=lotDraft.Origins.Where(origin=>origin.ImportDetailId==source.ImportDetailId&&origin.ProductId==source.ProductId)
+                        .OrderBy(origin=>origin.ExpiryDate??DateOnly.MaxValue).ThenBy(origin=>origin.LotId).ToArray();
+                    var poolIsRejected=receipt?.BadQuantity>0;
+                    var originalPool=receipt is null?0m:(poolIsRejected?receipt.BadQuantity:receipt.GoodQuantity);
+                    <fieldset class="mb-4">
+                        <legend class="h5">Sản phẩm @source.ProductId · trả @source.Quantity.ToString("0.##") · @(poolIsRejected?"hàng lỗi":"hàng đạt")</legend>
+                        <p class="text-muted">Dòng trả @source.PurchaseReturnDetailId · dòng nhập gốc @source.ImportDetailId · ô trả @source.LocationId. Phân bổ phải khớp chính xác tổng dòng.</p>
+                        @if(receipt is null||currentOrigins.Length==0)
+                        {
+                            <p class="text-danger" role="alert">Thiếu lô nguồn hoặc biên bản đạt/lỗi đầy đủ; không thể phân bổ tự động.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <thead><tr><th scope="col">Lô nhập gốc</th><th scope="col">Đã trả / còn được trả</th><th scope="col">Số dư tại ô trả</th><th scope="col">Lượng trả</th></tr></thead>
+                                    <tbody>
+                                    @foreach(var row in currentOrigins.Select((origin,index)=>new{Origin=origin,Index=rowBase+index}))
+                                    {
+                                        var origin=row.Origin;
+                                        var rowIndex=row.Index;
+                                        var balance=lotDraft.Balances.FirstOrDefault(item=>item.Lot.ProductId==source.ProductId
+                                            &&item.Lot.LocationId==source.LocationId&&item.Lot.LotId==origin.LotId);
+                                        var allowed=poolIsRejected?origin.BadQuantity:origin.GoodQuantity;
+                                        var remaining=Math.Max(0m,allowed-origin.ReturnedQuantity);
+                                        var validBalance=balance is not null&&balance.Lot.IsActive&&balance.Lot.IsVerified
+                                            &&(!poolIsRejected||balance.Lot.IsQuarantine);
+                                        var maximum=Math.Min(remaining,validBalance?balance!.Lot.Available:0m);
+                                        var existing=lotDraft.CurrentAllocations.FirstOrDefault(allocation=>allocation.PurchaseReturnDetailId==source.PurchaseReturnDetailId
+                                            &&allocation.SourcePostingId==origin.PostingId&&allocation.LotId==origin.LotId);
+                                        var quantityId=$"supplier-lot-quantity-{rowIndex}";
+                                        <tr>
+                                            <td>@(string.IsNullOrWhiteSpace(origin.LotCode)?$"Lô #{origin.LotId}":origin.LotCode)
+                                                <span class="text-muted">@if(origin.ManufactureDate is DateOnly made){<text>· SX @made.ToString("yyyy-MM-dd") </text>}@if(origin.ExpiryDate is DateOnly expiry){<text>· HSD @expiry.ToString("yyyy-MM-dd")</text>}</span>
+                                                @if(poolIsRejected){<span class="badge text-bg-warning">Lô lỗi nguồn</span>}
+                                            </td>
+                                            <td>@origin.ReturnedQuantity.ToString("0.##") / @allowed.ToString("0.##")</td>
+                                            <td>@(validBalance?balance!.Lot.Available.ToString("0.##"):"Không đủ điều kiện")</td>
+                                            <td>
+                                                <input type="hidden" name="Lines[@rowIndex].PurchaseReturnDetailId" value="@source.PurchaseReturnDetailId">
+                                                <input type="hidden" name="Lines[@rowIndex].SourcePostingId" value="@origin.PostingId">
+                                                <input type="hidden" name="Lines[@rowIndex].LotId" value="@origin.LotId">
+                                                <input type="hidden" name="Lines[@rowIndex].ExpectedBalanceVersion" value="@(balance?.BalanceVersion??"")">
+                                                <label class="visually-hidden" for="@quantityId">Lượng lô @origin.LotCode cho dòng trả @source.PurchaseReturnDetailId</label>
+                                                <input id="@quantityId" class="form-control" name="Lines[@rowIndex].Quantity" type="number" min="0" max="@maximum.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="1" value="@((existing?.Quantity??0m).ToString(System.Globalization.CultureInfo.InvariantCulture))" inputmode="numeric" disabled="@(!validBalance||maximum<=0)">
+                                            </td>
+                                        </tr>
+                                    }
+                                    </tbody>
+                                </table>
+                            </div>
+                            @if(lotDraft.ProtectedHeld.TryGetValue(source.ProductId,out var protectedHeld)&&protectedHeld>0)
+                            {
+                                <p class="text-muted">Lượng đang giữ cho đơn bán được kiểm tra khi lưu: @protectedHeld.ToString("0.##").</p>
+                            }
+                        }
+                    </fieldset>
+                }
+                @if(rowCount==0)
+                {
+                    <p class="text-muted">Chưa có lô nhập gốc để phân bổ.</p>
+                    <button class="btn btn-primary" type="submit" disabled><ui-icon name="save" />Lưu phân bổ trả NCC</button>
+                }
+                else
+                {
+                    <button class="btn btn-primary" type="submit"><ui-icon name="save" />Lưu phân bổ trả NCC</button>
+                }
+            </form>
+        }
+    </section>
+}
+@if(ViewData["Follow"] is QuanLyKho.Controllers.FollowPanel){
+    <div id="resolution"><partial name="_Follow" model="Model" /></div>
+}
+else if(ViewData["ExchangeLines"] is QuanLyKho.Controllers.ExchangeLine[] rows){
+var customer=Model.Kind=="customer";
+<h2 class="h5">@(customer?"Theo dõi cấp bù":"Cam kết đổi từ nhà cung cấp")</h2>
+@if(ViewData["ExchangeLog"] is QuanLyKho.Controllers.ExchangeEvent[] events){
+@foreach(var entry in events){
+<p>@entry.Product · @InputNumbers.Display(entry.Quantity) · @entry.Reason @entry.Due?.ToString("dd/MM/yyyy")
+@if(entry.ExportId.HasValue){<a asp-controller="Exports" asp-action="Details" asp-route-id="@entry.ExportId">Phiếu cấp bù #@entry.ExportId</a>}</p>}}
+@foreach(var row in rows){
+var remaining=row.Quantity-row.Planned;
+<p>@row.Product · Đã trả @InputNumbers.Display(row.Quantity) · Chưa có phương án @InputNumbers.Display(remaining)</p>
+@if(remaining>0&&Access.Can(User,customer?Access.Export:Access.PurchaseWrite)){
+<form asp-action="Exchange" asp-route-id="@Model.Id" asp-route-kind="@Model.Kind" method="post" class="row g-2 mb-3 align-items-end">
+<input type="hidden" name="line" value="@row.Id">
+<label class="col-md">Số lượng đổi<input name="quantity" class="form-control" min="1" max="@InputNumbers.Input(remaining)" required step="1" type="number"></label>
+@if(customer){
+<label class="col-md">Ô xuất bù<select name="bin" class="form-select" required><option value="">Chọn ô</option>
+@foreach(var b in (WarehouseLocation[])ViewData["ExchangeBins"]!){<option value="@b.LocationId">@b.LocationCode</option>}</select></label>}
+else{<label class="col-md">Ngày hẹn<input type="date" name="due" class="form-control" required min="@WarehouseTime.Today.ToString("yyyy-MM-dd")"></label>}
+<label class="col-md">Căn cứ xác nhận<input name="reason" class="form-control" maxlength="250" required></label>
+<div class="col-md-auto"><button class="btn btn-outline-primary">@(customer?"Lập phiếu cấp bù":"Ghi lịch đổi")</button></div></form>}}
+<p class="form-text">Chỉ thay đổi tồn khi ghi sổ chứng từ xuất hoặc nhập.</p>}
+@if(Model.PostingId is long postingId){<p>Mã ghi sổ <strong>@postingId</strong></p>}
+@if(Model.Status=="APPROVED" && Access.Can(User,Access.PostReturn)){
+<p>Chốt phiếu @(Model.Kind=="customer"?"cộng tồn ở ô nhận":"trừ tồn ở ô xuất trả") và khóa chỉnh sửa chứng từ.</p>
+<form asp-action="Post" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" method="post"><input name="requestId" type="hidden" value="@Model.RequestId"><button class="btn btn-primary" type="submit">Xác nhận chốt trả</button></form>
+}
+</section>
+
+
+
+

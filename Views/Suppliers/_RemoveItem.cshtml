@@ -1,0 +1,4 @@
+@model SupplierRemove
+<form asp-action="RemoveItem" asp-route-supplierId="@Model.SupplierId" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" method="post" class="d-inline-block mt-3 ms-2" data-confirm="Xóa thông tin này khỏi hồ sơ NCC?">
+<input name="version" type="hidden" value="@Model.Version"><button type="submit" class="compact-action trash btn btn-sm btn-outline-danger" aria-label="Xóa @Model.Label" title="Xóa @Model.Label"><ui-icon name="trash" /><span class="visually-hidden">Xóa</span></button>
+</form>

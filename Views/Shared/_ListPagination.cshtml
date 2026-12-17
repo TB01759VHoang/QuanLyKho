@@ -1,0 +1,14 @@
+@model ListFilter
+@{
+ string PageUrl(int page){
+ var values=Context.Request.Query.ToDictionary(pair=>pair.Key,pair=>(string?)pair.Value.ToString());
+ values["page"]=page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+ return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Context.Request.Path,values);
+ }
+}
+<nav class="pagination-bar" aria-label="Phân trang danh sách"><span>Trang <strong>@Model.Page</strong> / @Model.PageCount</span><div class="pagination-links">
+@if(Model.Page>1){<a href="@PageUrl(Model.Page-1)">Trang trước</a>}
+@if(Model.Page<Model.PageCount){<a href="@PageUrl(Model.Page+1)">Trang sau</a>}
+</div></nav>
+
+

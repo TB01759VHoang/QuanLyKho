@@ -1,0 +1,6 @@
+@model string
+@{ViewData["Title"]="Cần kiểm tra lại chứng từ";}
+<h1>Cần kiểm tra lại chứng từ</h1>
+<div class="alert alert-warning" role="alert">@Model</div>
+<p>Quay về chứng từ gốc từ menu nghiệp vụ để tải lại dữ liệu hiện tại. Không tự động gửi lại thao tác chưa xác nhận.</p>
+<a asp-controller="Home" asp-action="Index" class="btn btn-outline-primary">Về tổng quan</a>

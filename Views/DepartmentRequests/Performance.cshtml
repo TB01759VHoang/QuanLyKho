@@ -1,0 +1,28 @@
+@model QuanLyKho.Controllers.MetricPage
+@{
+ViewData["Title"]="Hiệu quả cấp nội bộ";
+var rows=Model.Items;
+var due=rows.Where(r=>r.NeededOn.HasValue&&(r.NeededOn<WarehouseTime.Today||r.Finished)).ToArray();
+string Avg(IEnumerable<long?> seconds)=>seconds.Average() is double t?(t/60).ToString("N1")+" phút":"Chưa có";
+}
+<h1>Hiệu quả cấp nội bộ</h1>
+<form class="d-flex flex-wrap gap-2 align-items-end my-3" method="get">
+<label>Kho<select class="form-select" name="warehouseId">@foreach(var w in Model.Stores){<option selected="@(w.WarehouseId==Model.WarehouseId)" value="@w.WarehouseId">@w.WarehouseName</option>}</select></label>
+<label>Ngày lập từ<input class="form-control" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" required></label>
+<label>Đến hết<input class="form-control" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" required></label>
+<button class="btn btn-primary">Đối chiếu</button></form>
+<p>Tính đến hiện tại theo ngày lập. Loại phiếu thử đã đánh dấu, nháp, từ chối và hủy.</p>
+@if(rows.Length==0){<p>Chưa có yêu cầu trong kỳ này.</p>}
+else{
+<section class="panel">
+<h2 class="h5">Đã kết thúc @rows.Count(r=>r.Finished) / @rows.Length yêu cầu</h2>
+<p>Đáp ứng trung bình @rows.Average(r=>r.Filled).ToString("0.##")% · Đóng thiếu @rows.Count(r=>r.Status=="CLOSED") phiếu · @rows.Sum(r=>r.Cases) báo lệch</p>
+<p>Đủ đúng hạn · @(due.Length>0?(100m*due.Count(r=>r.OnTime)/due.Length).ToString("0.##")+"% trên "+due.Length+" yêu cầu có hạn đã kết thúc hoặc quá hạn":"Chưa có yêu cầu đủ điều kiện")</p>
+<p>Chờ trung bình mỗi phiếu · Trưởng phòng @Avg(rows.Select(r=>r.HeadSeconds)) · Quản lý kho @Avg(rows.Select(r=>r.ReviewSeconds)) · Đến lần cấp đầu @Avg(rows.Select(r=>r.PickSeconds))</p>
+<p class="form-text">Đáp ứng là trung bình phần trăm thực cấp từng dòng trong mỗi phiếu. Thời gian chờ cộng cả lần trình lại và phần đang chờ.</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Phiếu</th><th>Tiến độ</th><th>Đáp ứng</th><th>Hạn cần</th><th>Lần cấp cuối</th><th>Báo lệch</th></tr></thead><tbody>
+@foreach(var r in rows){
+<tr><td><a asp-action="Details" asp-route-id="@r.RequestId">@r.RequestCode</a></td><td>@(r.Status=="CLOSED"?"Đóng thiếu":DepartmentRequestLabels.Status(r.Status))</td>
+<td>@r.Filled.ToString("0.##")%</td><td>@(r.NeededOn?.ToString("dd/MM/yyyy")??"Chưa đặt")</td><td>@(r.LastIssue is DateTime d?WarehouseTime.Format(d):"Chưa cấp")</td><td>@r.Cases</td></tr>}
+</tbody></table></div></section>}
+<a asp-action="Index">Về yêu cầu nội bộ</a>

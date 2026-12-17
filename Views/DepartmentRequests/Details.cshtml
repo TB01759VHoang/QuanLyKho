@@ -1,0 +1,159 @@
+@model DepartmentRequestDetails
+@{ViewData["Title"]=Model.Request.RequestCode;var r=Model.Request;bool closed = r.Status is "CANCELLED" or "REJECTED" or "CLOSED" or "COMPLETED";string version=Convert.ToBase64String(r.Version);}
+<div class="page-heading"><div><h1>@r.RequestCode</h1><p>@Model.Department · @Model.Warehouse · Người lập @Model.Creator</p></div><a asp-action="Index">Về danh sách</a></div>
+@if(ViewData["Discussing"] is string discussing){
+@if(discussing.Length>0){<p class="alert alert-info">@discussing đang xem xét. Hãy trao đổi trước khi quyết định.</p>}
+else{<form asp-action="ClaimReview" asp-route-id="@r.RequestId" method="post"><button class="btn btn-outline-secondary">Nhận xem xét trong 30 phút</button></form>}}
+@if(ViewData["Unsent"] is string unsent){
+<div role="alert" class="alert alert-warning">Lời nhắn chưa gửi của bạn <blockquote>@unsent</blockquote>
+@if(Model.Events.LastOrDefault() is {} last){<p>Cập nhật gần nhất · @last.Actor · @last.Note</p>}</div>}
+@if(ViewData["Recovered"] is long posted){
+<p class="alert alert-success">Đã ghi sổ #@posted. Kiểm tra lịch sử trước khi cấp tiếp. <a href="#handoffs">Xem lần cấp</a></p>}
+@if(ViewData["PendingAttempt"] is Guid attempt){
+<p class="alert alert-warning">Chưa tìm thấy biên nhận. Lần gửi vẫn giữ nguyên mã. <a asp-action="Details" asp-route-id="@r.RequestId" asp-route-attempt="@attempt">Kiểm tra lại</a></p>}
+<section class="panel my-3"><p><strong data-request-status="@r.Status">@DepartmentRequestLabels.Status(Model.RevisionNote is null?r.Status:"REVISION")</strong></p><p>@r.Purpose</p>
+@{
+var next=r.Status switch{
+ "DRAFT" when Model.RevisionNote!=null=>"Người lập sửa theo ghi chú và gửi lại trên phiếu này.",
+ "DRAFT"=>"Người lập kiểm tra rồi gửi trưởng phòng. Phiếu nháp chưa giữ hàng.",
+ "SUBMITTED"=>"Chờ trưởng phòng duyệt hoặc yêu cầu sửa. Kho chưa giữ hàng.",
+ "DEPARTMENT_APPROVED"=>"Trưởng phòng đã duyệt. Quản lý kho xem khả năng cấp và duyệt tiếp.",
+ "APPROVED"=>"Đã duyệt đủ hai cấp. Chờ kho soạn và xác nhận xuất.",
+ "PARTIALLY_ISSUED"=>"Kho sẽ cấp tiếp trên phiếu này. Không cần lập lại phần còn thiếu.",
+ "COMPLETED"=>"Kho đã cấp đủ. Kiểm tra phần bàn giao để biết tình trạng nhận.",
+ _=>"Phiếu đã kết thúc. Xem lịch sử để biết lý do."};
+}
+<p class="next-step">@next @if(ViewData["Reviewer"] is string assignedReviewer){<strong>Người phụ trách · @assignedReviewer</strong>}</p>
+@if(ViewData["Blocked"] is true){<p class="alert alert-warning">Lần gửi trước thiếu người duyệt độc lập. Phiếu vẫn là nháp. Quản trị viên có thể phân công người thay, sau đó người lập gửi lại đúng phiếu này.</p>}
+@if(ViewData["Blocked"] is true&&User.IsInRole(Access.Admin)){<a asp-controller="Work" asp-action="Delegations">Phân công người duyệt thay</a>}
+@if(Model.Preferences is {} pref){
+@if(pref.NeededOn.HasValue){<p>Ngày cần · @pref.NeededOn.Value.ToString("dd/MM/yyyy")</p>}
+@if(!string.IsNullOrWhiteSpace(pref.Impact)){<p>Ảnh hưởng khi chậm · @pref.Impact</p>}
+@if(pref.WholeOnly){<p class="alert alert-info">Chỉ nhận khi đủ cả phiếu.</p>}
+@if(pref.AllowAlternative){<p>Được đề xuất hàng thay thế. Đổi mã cần sửa và duyệt lại.</p>}}
+@if(Model.CanCopy){<a asp-action="Copy" asp-route-id="@r.RequestId">Sao chép sang nháp mới</a>}
+@if(Model.HasTracked&&!closed){<p class="alert alert-warning">Có hàng quản lý theo lô. Kho chưa thể cấp qua phiếu này. Hãy liên hệ quản lý kho để xử lý.</p>}
+else if(!closed){<p class="form-text">Kho kiểm tra lại lượng có thể cấp khi giao hàng. Chỉ lượng thực cấp được ghi giảm tồn.</p>}
+else if(r.Status!="COMPLETED"){<p class="form-text">Phiếu đã đóng. Kho không cấp tiếp phần còn lại.</p>}
+@if(Model.RevisionNote is not null){<div class="alert alert-warning"><strong>Cần chỉnh sửa trước khi gửi lại.</strong><p class="mb-0">@Model.RevisionNote</p></div>}
+@if(Model.Lines.Any(l=>l.IsShort)){<p role="status" class="alert alert-warning">Kho hiện chưa đủ hàng để đáp ứng toàn bộ yêu cầu. Phần chưa cấp sẽ tiếp tục chờ; kho xác nhận lại khi cấp hàng.</p>}
+@if(Model.Events.LastOrDefault()?.Action=="BLOCKED"){<p role="alert" class="alert alert-warning">@Model.Events.Last().Note</p>}
+@if(Model.Issues.Any(i=>i.ReceivedAt==null)){
+    <p><a href="#handoffs">Xem bàn giao và đối soát</a> · @Model.Issues.Count(i=>i.ReceivedAt==null&&!Model.Legacy.Any(l=>l.IssueId==i.IssueId)&&!Model.Cases.Any(c=>c.IssueId==i.IssueId&&c.Resolution==null)) đợt chờ xác nhận · @Model.Cases.Count(c=>c.Resolution==null) dòng báo lệch</p>
+}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Đơn vị tính</th><th>Yêu cầu</th><th>Đã cấp</th><th>Còn chờ</th>@if(closed && r.Status!="COMPLETED"){<th>Đóng chưa cấp</th>}</tr></thead><tbody>
+@foreach(var line in Model.Lines){<tr><th>@line.Product @if(Model.TargetProductId==line.ProductId){<span class="text-danger d-block">Trưởng phòng yêu cầu điều chỉnh</span>} @if(line.IsShort){<span class="text-danger d-block fw-normal">Kho chưa đủ hàng để cấp toàn bộ</span>}</th><td>@line.Unit</td><td>@line.Requested</td><td>@line.Issued</td><td data-pending>@(closed ? 0 : line.Requested-line.Issued)</td>@if(closed && r.Status!="COMPLETED"){<td>@(line.Requested-line.Issued)</td>}</tr>}</tbody></table></div>
+@if(r.Status is "APPROVED" or "PARTIALLY_ISSUED"){@await Component.InvokeAsync("Dispatch",new{kind="request",id=r.RequestId,warehouse=r.WarehouseId})}
+@if(Model.CanEdit){<a asp-action="Edit" asp-route-id="@r.RequestId" class="btn btn-outline-primary mt-3">Chỉnh sửa yêu cầu</a>}
+@if(Model.CanSubmit||Model.CanDepartmentApprove||Model.CanWarehouseApprove||Model.CanCancel){
+<form asp-action="Transition" asp-route-id="@r.RequestId" method="post" class="d-flex gap-3 flex-wrap my-3"><input type="hidden" name="version" value="@version">
+@if(Model.CanSubmit && Model.RevisionNote!=null){<div class="w-100"><label class="form-label" for="submit-reason">Giải trình nếu giữ nguyên số lượng</label><textarea id="submit-reason" class="form-control" name="note" maxlength="450"></textarea></div>}
+@if(Model.CanSubmit){<button type="submit" name="step" value="submit" class="btn btn-primary">Gửi trưởng phòng duyệt</button>}
+@if(Model.CanDepartmentApprove){<button type="submit" name="step" value="department" class="btn btn-primary">Trưởng phòng duyệt</button>}
+@if(Model.CanWarehouseApprove){<button type="submit" name="step" value="warehouse" class="btn btn-primary">Quản lý kho duyệt</button>}
+@if(Model.CanCancel&&!Model.CanDepartmentCancel){<button type="submit" name="step" value="cancel" class="btn btn-outline-danger">Hủy yêu cầu</button>}
+</form>}
+<partial name="_Revision" model="Model"/>
+@if(Model.CanDepartmentCancel||Model.CanDepartmentApprove||Model.CanWarehouseApprove){
+<details class="decision-more"><summary>Từ chối hoặc hủy phiếu</summary>
+<p class="form-text">Nếu chỉ cần sửa số lượng, chọn Yêu cầu chỉnh sửa để giữ mã phiếu. Từ chối kết thúc xét duyệt. Hủy khi không còn nhu cầu.</p>
+@if(Model.CanDepartmentCancel){<form asp-action="Transition" asp-route-id="@r.RequestId" method="post" class="mt-4" data-confirm="Hủy yêu cầu xuất nội bộ này?"><input type="hidden" name="version" value="@version"><input type="hidden" name="step" value="cancel"><label for="cancel-note" class="form-label">Lý do hủy yêu cầu</label><textarea id="cancel-note" name="note" class="form-control" maxlength="450" required></textarea><p class="form-text">Chỉ hủy khi kho chưa bắt đầu cấp hàng.</p><button type="submit" class="btn btn-outline-danger">Hủy yêu cầu</button></form>}
+@if(Model.CanDepartmentApprove||Model.CanWarehouseApprove){<form asp-action="Transition" asp-route-id="@r.RequestId" method="post" class="mt-3"><input type="hidden" name="version" value="@version"><input type="hidden" name="step" value="reject"><label for="reject-note" class="form-label">Lý do từ chối</label><textarea id="reject-note" name="note" class="form-control" maxlength="500" required></textarea><button type="submit" class="btn btn-outline-danger mt-2">Từ chối có lý do</button></form>}
+</details>}
+</section>
+@if(Model.CanClose){
+<form asp-action="Transition" asp-route-id="@r.RequestId" method="post" class="panel mt-3" data-confirm="Dừng cấp phần còn lại? Số lượng đã cấp vẫn được giữ nguyên.">
+    <input type="hidden" name="version" value="@version"><input type="hidden" name="step" value="close">
+    <label class="form-label" for="close-note">Lý do không nhận thêm</label>
+    <textarea class="form-control" id="close-note" name="note" required maxlength="450"></textarea>
+    <button type="submit" class="btn btn-outline-danger mt-3">Dừng cấp phần còn lại (@string.Join(", ",Model.Lines.Where(l=>l.Requested>l.Issued).Select(l=>InputNumbers.Display(l.Requested-l.Issued)+" "+l.Unit)))</button>
+</form>}
+@if(Model.CanIssue&&!Model.Lines.Any(l=>l.Requested>l.Issued&&l.Locations.Count>0)){
+    <section class="panel my-3"><h2 class="h4">Chưa có ô đủ điều kiện cấp</h2>
+    <p>Kiểm tra hàng chờ kiểm, hàng đã giữ hoặc nguồn điều chuyển trước khi soạn.</p>
+    <a asp-action="Shortages">Xử lý thiếu hàng</a>
+    @if(Access.Can(User,Access.Receive)){<a class="ms-3" asp-controller="Imports" asp-action="Index">Xem phiếu nhập</a>}</section>
+}
+else if(Model.CanIssue){<section class="panel my-3"><h2 class="h4">Cấp hàng đợt này</h2><p>Nhập số thực cấp tại ô có hàng. Dòng chưa cấp để 0. Tồn ô có thể còn bị ràng buộc bởi hàng đã giữ cho đơn khác.</p>
+<label class="form-label" for="scan-mode">Cách lấy hàng</label>
+<select id="scan-mode" class="form-select" data-scan-mode name="scanMode" form="manual-issue">
+<option value="auto">Tự nhận biết khi nhập mã</option><option value="scan">Quét tất cả các dòng cấp</option>
+<option value="manual">Chọn ô thủ công cho cả đợt</option></select>
+<p class="form-text">Khi quét, nhập mã hàng rồi mã ô cho từng dòng. Nếu nhãn rách, đối chiếu trực tiếp và chọn thủ công cho cả đợt.</p>
+<div data-scanner hidden class="mb-3"><video class="w-100" style="max-width:24rem" muted playsinline></video>
+<button type="button" class="btn btn-outline-secondary" data-stop-camera>Dừng camera</button></div>
+<p role="status" data-scan-status></p>
+<form id="manual-issue" asp-action="Issue" data-issue-lines data-lookup="@Url.Action("Details",new{id=r.RequestId,attempt=Model.IssueRequestId})" asp-route-id="@r.RequestId" method="post"><input type="hidden" name="requestId" value="@Model.IssueRequestId">
+@for(int i=0;i<Model.Lines.Count;i++){
+    var line=Model.Lines[i];
+    if(line.Requested<=line.Issued||line.Locations.Count==0){continue;}
+    <fieldset class="border-bottom py-3 mb-3" data-issue-product data-codes="@System.Text.Json.JsonSerializer.Serialize(line.ScanCodes)">
+        <legend class="h5">@line.Product</legend>
+        <p>Còn chờ @InputNumbers.Display(line.Requested-line.Issued) @line.Unit</p>
+        <p data-issue-total aria-live="polite" class="fw-semibold"></p>
+        <div class="row g-2 mb-2 align-items-end" data-bin>
+            <input type="hidden" name="lines.Index" value="@i">
+            <input type="hidden" name="lines[@i].LineId" value="@line.LineId">
+            <div class="col-md-6"><label for="issue-location-@i" class="form-label">Ô cấp dòng @(i+1)</label>
+                <select id="issue-location-@i" name="lines[@i].LocationId" class="form-select" data-location>
+                    <option value="0">Chọn ô nguồn</option>
+                    @foreach(var bin in line.Locations){<option value="@bin.Value" data-code="@line.BinCodes[bin.Value!]">@bin.Text</option>}
+                </select>
+            </div>
+            <div class="col-md-4"><label for="issue-qty-@i" class="form-label">Thực cấp (@line.Unit)</label>
+                <input id="issue-qty-@i" type="number" name="lines[@i].Quantity" value="0" min="0" max="@((line.Requested-line.Issued).ToString("0"))" step="1" class="form-control" data-qty></div>
+            <div class="col-md-2"><button class="btn btn-outline-danger" data-remove-bin type="button" hidden>Bỏ ô</button></div>
+            <div class="col-12"><details><summary>Quét mã hàng và ô nguồn</summary>
+                <div class="row g-2 pt-2">
+                    <div class="col-md-6"><label for="scan-product-@i" class="form-label">Mã hàng hoặc mã vạch</label>
+                        <div class="input-group"><input id="scan-product-@i" autocomplete="off" maxlength="60" name="lines[@i].ScannedProduct" class="form-control" data-scan-product>
+                        <button type="button" class="btn btn-outline-secondary" data-camera hidden>Quét hàng</button></div>
+                    </div>
+                    <div class="col-md-6"><label for="scan-bin-@i" class="form-label">Mã ô nguồn</label>
+                        <div class="input-group"><input id="scan-bin-@i" autocomplete="off" maxlength="60" name="lines[@i].ScannedLocation" class="form-control" data-scan-bin>
+                        <button type="button" class="btn btn-outline-secondary" data-camera hidden>Quét ô</button></div>
+                    </div>
+                </div><p class="text-danger mt-1" data-bin-error role="alert"></p>
+            </details></div>
+        </div>
+        @if(line.Locations.Count>1){<button type="button" class="btn btn-outline-primary" data-add-bin>Thêm ô nguồn</button>}
+    </fieldset>
+}
+<button class="btn btn-primary" type="submit">Xác nhận cấp và ghi sổ · @Model.Warehouse</button></form></section>}
+@if(Model.CanIssue||Model.CanInvestigate||Model.CanCopy&&Model.Issues.Any(i=>i.ReceivedAt!=null)){
+<p><a asp-controller="InternalExceptions" asp-action="Index" asp-route-id="@r.RequestId">@(Model.CanIssue||Model.CanInvestigate?"Báo thiếu tại ô hoặc xử lý hoàn hàng":"Hoàn vật tư chưa sử dụng")</a></p>}
+<section id="handoffs" class="panel my-3"><h2 class="h4">Các lần đã cấp</h2>@if(Model.Issues.Count==0){<p>Chưa ghi sổ lần cấp nào.</p>}@foreach(var issue in Model.Issues){
+<article class="py-3 border-top">
+    <h3 class="h5">Đợt cấp #@issue.IssueId · Ghi sổ #@issue.PostingId</h3>
+    <p>@issue.Actor · @WarehouseTime.Format(issue.PostedAt) (VN)</p>
+    <ul>
+    @foreach(var allocation in issue.Allocations){
+        var item=Model.Lines.Single(l=>l.LineId==allocation.LineId);
+        <li>@item.Product · <strong>@allocation.Quantity.ToString("0.##") @item.Unit</strong>
+        @if(allocation.LocationCode!=""){<span> · Ô @allocation.LocationCode</span>}</li>
+    }
+    </ul>
+    @await Html.PartialAsync("_Handoff",(Model,issue))
+</article>
+}</section>
+@if(ViewData["Readers"] is QuanLyKho.Controllers.RequestReader[] peers&&peers.Length>0&&r.Status!="DRAFT"){
+<details class="my-3"><summary>Chia sẻ cho người cùng phòng</summary>
+<p>Chỉ chia sẻ mã phiếu, tình trạng, mã hàng, đơn vị và lượng yêu cầu. Mục đích và biên bản vẫn riêng tư.</p>
+@foreach(var peer in peers.Where(p=>p.Shared)){
+<form method="post" asp-action="Share" asp-route-id="@r.RequestId" asp-route-reader="@peer.UserId" asp-route-revoke="true">
+@peer.UserName <button class="btn btn-outline-secondary">Ngừng chia sẻ</button></form>}
+@if(peers.Any(p=>!p.Shared)){
+<form method="post" asp-action="Share" asp-route-id="@r.RequestId" class="d-flex flex-wrap gap-2 align-items-end">
+<label>Người phối hợp<select required class="form-select" name="reader"><option value="">Chọn đồng nghiệp</option>
+@foreach(var peer in peers.Where(p=>!p.Shared)){<option value="@peer.UserId">@peer.UserName</option>}</select></label>
+<button class="btn btn-outline-secondary">Chia sẻ dòng hàng</button></form>}</details>}
+@if(ViewData["Sample"] is bool sample){
+<details class="my-3"><summary>@(sample?"Phiếu thử đã loại khỏi báo cáo":"Phạm vi báo cáo hiệu quả")</summary>
+<form asp-action="Sample" asp-route-id="@r.RequestId" method="post">
+<input type="hidden" name="restore" value="@(sample?"true":"false")">
+<label>Lý do<input required name="reason" class="form-control" maxlength="250"></label>
+<button class="btn btn-outline-secondary">@(sample?"Tính lại vào báo cáo":"Đánh dấu phiếu thử")</button>
+</form><p>Chỉ thay đổi báo cáo hiệu quả. Các lần đã ghi sổ vẫn giữ nguyên.</p></details>}
+@section Scripts{ @if(Model.CanIssue){<script src="~/js/department-issue.js" asp-append-version="true"></script>} }
+<section class="panel my-3"><h2 class="h4">Lịch sử xử lý</h2><ol>@foreach(var e in Model.Events){<li><strong>@e.Actor</strong> — @e.Note <small>@WarehouseTime.Format(e.CreatedAt) (VN)</small></li>}</ol></section>

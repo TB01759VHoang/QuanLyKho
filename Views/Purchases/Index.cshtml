@@ -1,0 +1,22 @@
+@using QuanLyKho.Data
+@model ListPage<PurchaseSummary>
+@{ ViewData["Title"] = "Đơn mua"; }
+<div class="page-heading">
+<div><h1>Đơn mua</h1><p class="page-description">Theo dõi đơn đặt hàng, tiến độ nhận và các phiếu nhập liên quan.</p></div>
+@if (Access.Can(User, Access.PurchaseWrite) && Access.Can(User,Access.ViewPrices)) { <a class="btn btn-primary" asp-action="Create">Lập đơn mua</a> }
+</div>
+<section class="panel">
+<partial name="_ListFilters" model="Model.Filter" /><div class="table-responsive">
+<table class="table align-middle"><thead><tr><th>Mã đơn</th><th>Nhà cung cấp</th><th>Kho</th><th>Ngày</th><th>Tiến độ nhận</th><th class="detail-column">Chi tiết</th></tr></thead>
+<tbody>
+@foreach (var item in Model.Items) {
+<tr><th>@item.Code</th><td>@item.Supplier</td><td>@item.Warehouse</td><td>@item.Date.ToString("dd/MM/yyyy")</td><td><strong>@ReceivingProgress.Label(item.Stage)</strong>@if(item.Stage is "PARTIAL" or "COMPLETED" or "CLOSED"){<small class="d-block">Đơn đã duyệt</small>}</td><td><a asp-action="Details" asp-route-id="@item.Id" class="compact-action eye detail-link" aria-label="Xem chi tiết @item.Code" title="Xem chi tiết @item.Code"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></td></tr>
+}
+</tbody></table></div>
+@if (Model.Items.Count == 0) { <div class="empty-state"><div class="empty-icon"><ui-icon name="in" /></div><h3>Chưa có đơn mua.</h3><p>Thử bỏ bớt bộ lọc hoặc lập đơn đầu tiên để bắt đầu nhận hàng.</p></div> }
+<partial name="_ListPagination" model="Model.Filter" /></section>
+
+
+
+
+

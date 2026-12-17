@@ -1,0 +1,87 @@
+@using QuanLyKho.Data
+@model SalesOrderForm
+@{
+    string title = Model.EditId == 0 ? "Lập đơn bán" : "Sửa đơn nháp";
+    ViewData["Title"] = title;
+    bool showUnits = Model.UnitChoices.Count>0 || Model.Lines.Any(line => line.TransactionUnitId>0);
+    bool showAvailability = Access.Can(User, Access.SalesStock);
+    bool canCreateCustomer = Access.Can(User, Access.CreateSalesCustomer);
+}
+<div class="page-heading"><div><h1>@title</h1><p class="page-description">Ghi nhận nhu cầu khách hàng và chuẩn bị xuất kho.</p></div><a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a></div>
+@await Html.PartialAsync("_Workflow",(new[]{"Thông tin chung","Danh sách hàng","Lưu để duyệt"},0))
+<form method="post" asp-action="@(Model.EditId==0?"Create":"Edit")" asp-route-id="@(Model.EditId==0?(int?)null:Model.EditId)" class="order-form">
+<input asp-for="Version" type="hidden">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="order-layout"><div class="order-sections">
+<section class="panel"><div class="form-section-head"><span class="form-section-number">1</span><div><h2>Thông tin chung</h2><p>Xác định đối tác và kho trước khi chọn hàng.</p></div></div>
+<div class="row g-3">
+<div class="col-md-12 col-xl-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code><span asp-validation-for="Code" class="text-danger"></span></div>
+<div class="col-md-6 col-xl-4">
+    <label asp-for="CustomerId" class="form-label"></label>
+    <select asp-for="CustomerId" asp-items="Model.Customers" class="form-select" required data-order-partner><option value="">Chọn khách hàng</option></select>
+    <span asp-validation-for="CustomerId" class="text-danger"></span>
+    @if (canCreateCustomer){
+        <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-customer-create aria-haspopup="dialog"
+                aria-controls="new-sales-customer"><ui-icon name="plus" />Thêm khách hàng</button>
+        <div data-customer-status class="page-description mt-1" role="status"></div>
+    }
+</div>
+<div class="col-md-6 col-xl-4"><label asp-for="WarehouseId" class="form-label"></label><select asp-for="WarehouseId" asp-items="Model.Warehouses" class="form-select" required data-order-warehouse><option value="">Chọn kho xuất</option></select><span asp-validation-for="WarehouseId" class="text-danger"></span></div>
+</div></section>
+<section class="panel">
+<div class="form-section-head"><span class="form-section-number">2</span><div><h2>Danh sách hàng</h2><p>Chọn sản phẩm, số lượng và đơn giá cho từng dòng.</p></div></div>
+<label class="visually-hidden" for="product-filter">Thu gọn lựa chọn sản phẩm theo mã hoặc tên</label><input id="product-filter" class="form-control mb-3" type="search" placeholder="Tìm SKU hoặc tên để thu gọn danh sách sản phẩm…" data-product-filter>
+@if (showAvailability){
+    <p class="page-description">Tồn có thể bán là số tham khảo tại thời điểm tra. <span data-availability-mode role="status"></span></p>
+}
+<div class="table-responsive"><table class="table order-table" id="order-lines" data-sale-prices data-availability-url="@(showAvailability ? Url.Action("Availability") : null)">
+<thead><tr><th>Sản phẩm</th>@if(showUnits){<th>Đơn vị</th>}<th>Số lượng</th><th>Giá đề xuất<span id="sales-price-currency" class="visually-hidden"> tính bằng đồng Việt Nam</span></th>@if(showAvailability){<th>Có thể bán</th>}<th>Xóa dòng</th></tr></thead><tbody>
+@for(int i=0;i<Model.Lines.Count;i++){
+<tr>
+<td>
+    <select asp-for="Lines[i].ProductId" class="form-select" aria-label="Sản phẩm dòng @(i+1)" required data-sell-product>
+        <option value="">Chọn sản phẩm</option>
+        @foreach(var product in Model.Products){
+            <option value="@product.Id" data-list-price="@product.ListPrice?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                    data-unit="@product.Unit" disabled="@(product.ListPrice is null)">@product.Code · @product.Name@(product.ListPrice is null ? " · Chưa có giá" : "")</option>
+        }
+    </select>
+    <div class="form-text" data-listed-price></div><span asp-validation-for="Lines[i].ProductId" class="text-danger"></span>
+</td>
+@if(showUnits){<partial name="_OrderUnitSelect" model="(i,Model.Lines[i])" />}
+<td class="sale-quantity-cell">
+    <div class="input-group">
+        <input asp-for="Lines[i].Quantity" asp-format="{0:0.##}" type="number" min="1" step="1"
+               data-step-min="1" class="form-control" aria-label="Số lượng dòng @(i+1)" required>
+        <partial name="_WholeNumberArrows" model="@("số lượng")" />
+    </div>
+    <span asp-validation-for="Lines[i].Quantity" class="text-danger"></span>
+</td>
+<td class="sale-price-cell">
+    <div class="input-group">
+        <input asp-for="Lines[i].UnitPrice" asp-format="{0:0.##}" type="number" min="0" step="1" data-step-min="0" class="form-control"
+               aria-label="Đơn giá dòng @(i+1)" aria-describedby="sales-price-currency" required>
+        <partial name="_WholeNumberArrows" model="@("giá đề xuất")" />
+        <span class="input-group-text" aria-hidden="true">đ</span>
+    </div>
+    <span asp-validation-for="Lines[i].UnitPrice" class="text-danger"></span>
+</td>
+@if(showAvailability){<td><output data-availability aria-live="polite" title="Số lượng theo đơn vị cơ sở">—</output></td>}
+<td><button class="icon-button remove-line" type="button" aria-label="Xóa dòng @(i+1)" title="Xóa dòng"><ui-icon name="trash" /></button></td>
+</tr>}
+</tbody></table></div>
+<button class="btn btn-outline-primary mt-3" type="button" id="add-line"><ui-icon name="plus" />Thêm dòng</button><p class="order-hint"><ui-icon name="help" />Tối đa 50 dòng. Số lượng và đơn giá phải là số nguyên dương.</p>
+</section></div>
+<aside class="panel order-summary" aria-label="Tổng kết đơn"><h2>Tổng kết đơn</h2><div class="summary-line"><span>Trạng thái</span><status-badge value="NEW" /></div><div class="summary-line"><span>Dòng hàng đã chọn</span><output data-summary-count aria-live="polite">0</output></div><div class="summary-line"><span>Kho</span><span data-summary-warehouse>Chưa chọn</span></div><div class="summary-total"><span>Tạm tính</span><output data-summary-total aria-live="polite">0 đ</output></div><p class="summary-caption">Giá đề xuất được điền từ giá niêm yết theo đơn vị bán. Quản lý duyệt mức giá cuối trên đơn.</p><div class="summary-actions"><button class="btn btn-primary" type="submit">Lưu đơn bán nháp<ui-icon name="arrow" /></button><a asp-action="Index" class="btn btn-outline-secondary">Hủy thao tác</a></div></aside>
+</div></form>
+@if(showUnits){<partial name="_OrderUnitData" model="Model.UnitChoices" />}
+@if(canCreateCustomer){
+    <partial name="_NewCustomer" model="new CustomerContactForm()" />
+}
+@section Scripts{
+@if(canCreateCustomer){<script src="~/js/sales-new-customer.js" asp-append-version="true"></script>}
+<script src="~/js/order-lines.js" asp-append-version="true"></script>
+@if(showAvailability){<script src="~/js/sales-availability.js" asp-append-version="true"></script>}
+}
+
+

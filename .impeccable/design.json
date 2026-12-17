@@ -1,0 +1,539 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T17:08:03.539Z",
+  "title": "Hệ giao diện quản lý kho",
+  "extensions": {
+    "shadows": [
+      {
+        "name": "command-dialog",
+        "value": "0 24px 90px #11152c30",
+        "purpose": "Hộp tìm nhanh nổi trên nội dung."
+      },
+      {
+        "name": "input-focus",
+        "value": "0 0 0 3px #0071e31c",
+        "purpose": "Focus của trường nhập."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "background-color .18s,border-color .18s,box-shadow .18s",
+        "purpose": "Nút; tắt khi reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sidebar-mobile",
+        "value": "991.98px"
+      },
+      {
+        "name": "compact-actions-touch",
+        "value": "768px"
+      },
+      {
+        "name": "compact-phone",
+        "value": "575px"
+      }
+    ],
+    "colorMeta": {
+      "canvas": {
+        "role": "background",
+        "displayName": "Nền trang",
+        "canonical": "#f5f5f7",
+        "tonalRamp": [
+          "oklch(15% 0.0006 286.4)",
+          "oklch(26% 0.0014 286.4)",
+          "oklch(37% 0.0020 286.4)",
+          "oklch(48% 0.0025 286.4)",
+          "oklch(59% 0.0027 286.4)",
+          "oklch(70% 0.0023 286.4)",
+          "oklch(82% 0.0015 286.4)",
+          "oklch(95% 0.0006 286.4)"
+        ]
+      },
+      "surface": {
+        "role": "surface",
+        "displayName": "Bề mặt",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.0)",
+          "oklch(26% 0.0000 0.0)",
+          "oklch(37% 0.0000 0.0)",
+          "oklch(48% 0.0000 0.0)",
+          "oklch(59% 0.0000 0.0)",
+          "oklch(70% 0.0000 0.0)",
+          "oklch(82% 0.0000 0.0)",
+          "oklch(95% 0.0000 0.0)"
+        ]
+      },
+      "ink": {
+        "role": "ink",
+        "displayName": "Chữ chính",
+        "canonical": "#1d1d1f",
+        "tonalRamp": [
+          "oklch(15% 0.0009 286.1)",
+          "oklch(26% 0.0020 286.1)",
+          "oklch(37% 0.0029 286.1)",
+          "oklch(48% 0.0036 286.1)",
+          "oklch(59% 0.0038 286.1)",
+          "oklch(70% 0.0033 286.1)",
+          "oklch(82% 0.0021 286.1)",
+          "oklch(95% 0.0008 286.1)"
+        ]
+      },
+      "muted": {
+        "role": "muted",
+        "displayName": "Chữ phụ",
+        "canonical": "#64646d",
+        "tonalRamp": [
+          "oklch(15% 0.0034 285.9)",
+          "oklch(26% 0.0073 285.9)",
+          "oklch(37% 0.0107 285.9)",
+          "oklch(48% 0.0133 285.9)",
+          "oklch(59% 0.0141 285.9)",
+          "oklch(70% 0.0121 285.9)",
+          "oklch(82% 0.0078 285.9)",
+          "oklch(95% 0.0030 285.9)"
+        ]
+      },
+      "ink-secondary": {
+        "role": "ink-secondary",
+        "displayName": "Chữ thứ cấp",
+        "canonical": "#51515b",
+        "tonalRamp": [
+          "oklch(15% 0.0039 285.7)",
+          "oklch(26% 0.0085 285.7)",
+          "oklch(37% 0.0124 285.7)",
+          "oklch(48% 0.0153 285.7)",
+          "oklch(59% 0.0163 285.7)",
+          "oklch(70% 0.0140 285.7)",
+          "oklch(82% 0.0090 285.7)",
+          "oklch(95% 0.0034 285.7)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Hành động chính",
+        "canonical": "#0071e3",
+        "tonalRamp": [
+          "oklch(15% 0.0464 256.2)",
+          "oklch(26% 0.1005 256.2)",
+          "oklch(37% 0.1469 256.2)",
+          "oklch(48% 0.1817 256.2)",
+          "oklch(59% 0.1933 256.2)",
+          "oklch(70% 0.1663 256.2)",
+          "oklch(82% 0.1063 256.2)",
+          "oklch(95% 0.0406 256.2)"
+        ]
+      },
+      "on-accent": {
+        "role": "on-accent",
+        "displayName": "Chữ trên nút chính",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.0)",
+          "oklch(26% 0.0000 0.0)",
+          "oklch(37% 0.0000 0.0)",
+          "oklch(48% 0.0000 0.0)",
+          "oklch(59% 0.0000 0.0)",
+          "oklch(70% 0.0000 0.0)",
+          "oklch(82% 0.0000 0.0)",
+          "oklch(95% 0.0000 0.0)"
+        ]
+      },
+      "accent-hover": {
+        "role": "accent-hover",
+        "displayName": "Nút chính khi rê",
+        "canonical": "#0061c3",
+        "tonalRamp": [
+          "oklch(15% 0.0412 255.9)",
+          "oklch(26% 0.0892 255.9)",
+          "oklch(37% 0.1303 255.9)",
+          "oklch(48% 0.1612 255.9)",
+          "oklch(59% 0.1715 255.9)",
+          "oklch(70% 0.1475 255.9)",
+          "oklch(82% 0.0943 255.9)",
+          "oklch(95% 0.0360 255.9)"
+        ]
+      },
+      "accent-active": {
+        "role": "accent-active",
+        "displayName": "Nút chính khi nhấn",
+        "canonical": "#0058b1",
+        "tonalRamp": [
+          "oklch(15% 0.0381 255.7)",
+          "oklch(26% 0.0826 255.7)",
+          "oklch(37% 0.1207 255.7)",
+          "oklch(48% 0.1493 255.7)",
+          "oklch(59% 0.1589 255.7)",
+          "oklch(70% 0.1366 255.7)",
+          "oklch(82% 0.0874 255.7)",
+          "oklch(95% 0.0334 255.7)"
+        ]
+      },
+      "accent-soft": {
+        "role": "accent-soft",
+        "displayName": "Nền nhấn",
+        "canonical": "#edf5ff",
+        "tonalRamp": [
+          "oklch(15% 0.0038 253.9)",
+          "oklch(26% 0.0083 253.9)",
+          "oklch(37% 0.0121 253.9)",
+          "oklch(48% 0.0149 253.9)",
+          "oklch(59% 0.0159 253.9)",
+          "oklch(70% 0.0137 253.9)",
+          "oklch(82% 0.0087 253.9)",
+          "oklch(95% 0.0033 253.9)"
+        ]
+      },
+      "accent-border": {
+        "role": "accent-border",
+        "displayName": "Viền nhấn",
+        "canonical": "#d5e5f8",
+        "tonalRamp": [
+          "oklch(15% 0.0075 252.7)",
+          "oklch(26% 0.0162 252.7)",
+          "oklch(37% 0.0237 252.7)",
+          "oklch(48% 0.0293 252.7)",
+          "oklch(59% 0.0311 252.7)",
+          "oklch(70% 0.0268 252.7)",
+          "oklch(82% 0.0171 252.7)",
+          "oklch(95% 0.0065 252.7)"
+        ]
+      },
+      "link": {
+        "role": "link",
+        "displayName": "Liên kết",
+        "canonical": "#0068d1",
+        "tonalRamp": [
+          "oklch(15% 0.0435 256.0)",
+          "oklch(26% 0.0942 256.0)",
+          "oklch(37% 0.1376 256.0)",
+          "oklch(48% 0.1702 256.0)",
+          "oklch(59% 0.1811 256.0)",
+          "oklch(70% 0.1558 256.0)",
+          "oklch(82% 0.0996 256.0)",
+          "oklch(95% 0.0380 256.0)"
+        ]
+      },
+      "link-hover": {
+        "role": "link-hover",
+        "displayName": "Liên kết khi rê",
+        "canonical": "#004e9f",
+        "tonalRamp": [
+          "oklch(15% 0.0353 255.8)",
+          "oklch(26% 0.0766 255.8)",
+          "oklch(37% 0.1119 255.8)",
+          "oklch(48% 0.1384 255.8)",
+          "oklch(59% 0.1473 255.8)",
+          "oklch(70% 0.1266 255.8)",
+          "oklch(82% 0.0810 255.8)",
+          "oklch(95% 0.0309 255.8)"
+        ]
+      },
+      "line": {
+        "role": "line",
+        "displayName": "Đường phân cách",
+        "canonical": "#e5e5ea",
+        "tonalRamp": [
+          "oklch(15% 0.0016 286.3)",
+          "oklch(26% 0.0035 286.3)",
+          "oklch(37% 0.0051 286.3)",
+          "oklch(48% 0.0063 286.3)",
+          "oklch(59% 0.0067 286.3)",
+          "oklch(70% 0.0058 286.3)",
+          "oklch(82% 0.0037 286.3)",
+          "oklch(95% 0.0014 286.3)"
+        ]
+      },
+      "control-border": {
+        "role": "control-border",
+        "displayName": "Viền trường nhập",
+        "canonical": "#94949d",
+        "tonalRamp": [
+          "oklch(15% 0.0032 286.0)",
+          "oklch(26% 0.0068 286.0)",
+          "oklch(37% 0.0100 286.0)",
+          "oklch(48% 0.0124 286.0)",
+          "oklch(59% 0.0131 286.0)",
+          "oklch(70% 0.0113 286.0)",
+          "oklch(82% 0.0072 286.0)",
+          "oklch(95% 0.0028 286.0)"
+        ]
+      },
+      "surface-sidebar": {
+        "role": "surface-sidebar",
+        "displayName": "Nền thanh bên",
+        "canonical": "#fbfbfd",
+        "tonalRamp": [
+          "oklch(15% 0.0006 286.4)",
+          "oklch(26% 0.0014 286.4)",
+          "oklch(37% 0.0020 286.4)",
+          "oklch(48% 0.0025 286.4)",
+          "oklch(59% 0.0026 286.4)",
+          "oklch(70% 0.0023 286.4)",
+          "oklch(82% 0.0015 286.4)",
+          "oklch(95% 0.0006 286.4)"
+        ]
+      },
+      "surface-subtle": {
+        "role": "surface-subtle",
+        "displayName": "Bề mặt phụ",
+        "canonical": "#fafafc",
+        "tonalRamp": [
+          "oklch(15% 0.0006 286.4)",
+          "oklch(26% 0.0014 286.4)",
+          "oklch(37% 0.0020 286.4)",
+          "oklch(48% 0.0025 286.4)",
+          "oklch(59% 0.0026 286.4)",
+          "oklch(70% 0.0023 286.4)",
+          "oklch(82% 0.0015 286.4)",
+          "oklch(95% 0.0006 286.4)"
+        ]
+      },
+      "surface-hover": {
+        "role": "surface-hover",
+        "displayName": "Bề mặt khi rê",
+        "canonical": "#f1f5fc",
+        "tonalRamp": [
+          "oklch(15% 0.0025 261.8)",
+          "oklch(26% 0.0054 261.8)",
+          "oklch(37% 0.0078 261.8)",
+          "oklch(48% 0.0097 261.8)",
+          "oklch(59% 0.0103 261.8)",
+          "oklch(70% 0.0088 261.8)",
+          "oklch(82% 0.0057 261.8)",
+          "oklch(95% 0.0022 261.8)"
+        ]
+      },
+      "success": {
+        "role": "success",
+        "displayName": "Thành công",
+        "canonical": "#247344",
+        "tonalRamp": [
+          "oklch(15% 0.0257 153.4)",
+          "oklch(26% 0.0557 153.4)",
+          "oklch(37% 0.0813 153.4)",
+          "oklch(48% 0.1006 153.4)",
+          "oklch(59% 0.1070 153.4)",
+          "oklch(70% 0.0920 153.4)",
+          "oklch(82% 0.0589 153.4)",
+          "oklch(95% 0.0225 153.4)"
+        ]
+      },
+      "success-soft": {
+        "role": "success-soft",
+        "displayName": "Nền thành công",
+        "canonical": "#edf7f0",
+        "tonalRamp": [
+          "oklch(15% 0.0034 155.6)",
+          "oklch(26% 0.0073 155.6)",
+          "oklch(37% 0.0107 155.6)",
+          "oklch(48% 0.0132 155.6)",
+          "oklch(59% 0.0140 155.6)",
+          "oklch(70% 0.0121 155.6)",
+          "oklch(82% 0.0077 155.6)",
+          "oklch(95% 0.0029 155.6)"
+        ]
+      },
+      "warning": {
+        "role": "warning",
+        "displayName": "Cảnh báo",
+        "canonical": "#996619",
+        "tonalRamp": [
+          "oklch(15% 0.0261 71.7)",
+          "oklch(26% 0.0566 71.7)",
+          "oklch(37% 0.0827 71.7)",
+          "oklch(48% 0.1023 71.7)",
+          "oklch(59% 0.1089 71.7)",
+          "oklch(70% 0.0936 71.7)",
+          "oklch(82% 0.0599 71.7)",
+          "oklch(95% 0.0229 71.7)"
+        ]
+      },
+      "warning-soft": {
+        "role": "warning-soft",
+        "displayName": "Nền cảnh báo",
+        "canonical": "#fff7e7",
+        "tonalRamp": [
+          "oklch(15% 0.0055 84.6)",
+          "oklch(26% 0.0118 84.6)",
+          "oklch(37% 0.0173 84.6)",
+          "oklch(48% 0.0214 84.6)",
+          "oklch(59% 0.0227 84.6)",
+          "oklch(70% 0.0195 84.6)",
+          "oklch(82% 0.0125 84.6)",
+          "oklch(95% 0.0048 84.6)"
+        ]
+      },
+      "info": {
+        "role": "info",
+        "displayName": "Thông tin",
+        "canonical": "#376aaa",
+        "tonalRamp": [
+          "oklch(15% 0.0278 255.2)",
+          "oklch(26% 0.0601 255.2)",
+          "oklch(37% 0.0879 255.2)",
+          "oklch(48% 0.1087 255.2)",
+          "oklch(59% 0.1156 255.2)",
+          "oklch(70% 0.0994 255.2)",
+          "oklch(82% 0.0636 255.2)",
+          "oklch(95% 0.0243 255.2)"
+        ]
+      },
+      "info-soft": {
+        "role": "info-soft",
+        "displayName": "Nền thông tin",
+        "canonical": "#edf4ff",
+        "tonalRamp": [
+          "oklch(15% 0.0040 259.4)",
+          "oklch(26% 0.0086 259.4)",
+          "oklch(37% 0.0126 259.4)",
+          "oklch(48% 0.0156 259.4)",
+          "oklch(59% 0.0165 259.4)",
+          "oklch(70% 0.0142 259.4)",
+          "oklch(82% 0.0091 259.4)",
+          "oklch(95% 0.0035 259.4)"
+        ]
+      },
+      "danger": {
+        "role": "danger",
+        "displayName": "Nguy hiểm",
+        "canonical": "#b84848",
+        "tonalRamp": [
+          "oklch(15% 0.0350 23.1)",
+          "oklch(26% 0.0758 23.1)",
+          "oklch(37% 0.1107 23.1)",
+          "oklch(48% 0.1370 23.1)",
+          "oklch(59% 0.1457 23.1)",
+          "oklch(70% 0.1253 23.1)",
+          "oklch(82% 0.0801 23.1)",
+          "oklch(95% 0.0306 23.1)"
+        ]
+      },
+      "danger-soft": {
+        "role": "danger-soft",
+        "displayName": "Nền nguy hiểm",
+        "canonical": "#fff0f0",
+        "tonalRamp": [
+          "oklch(15% 0.0039 17.4)",
+          "oklch(26% 0.0084 17.4)",
+          "oklch(37% 0.0123 17.4)",
+          "oklch(48% 0.0153 17.4)",
+          "oklch(59% 0.0162 17.4)",
+          "oklch(70% 0.0140 17.4)",
+          "oklch(82% 0.0089 17.4)",
+          "oklch(95% 0.0034 17.4)"
+        ]
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Lỗi và thao tác xóa",
+        "canonical": "#bb3434",
+        "tonalRamp": [
+          "oklch(15% 0.0413 25.2)",
+          "oklch(26% 0.0895 25.2)",
+          "oklch(37% 0.1307 25.2)",
+          "oklch(48% 0.1617 25.2)",
+          "oklch(59% 0.1720 25.2)",
+          "oklch(70% 0.1479 25.2)",
+          "oklch(82% 0.0946 25.2)",
+          "oklch(95% 0.0361 25.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "Thân bài",
+        "purpose": "Văn bản và nội dung nghiệp vụ."
+      },
+      "button": {
+        "displayName": "Nút",
+        "purpose": "Nhãn thao tác."
+      },
+      "page-title": {
+        "displayName": "Tiêu đề trang",
+        "purpose": "Tiêu đề chính của trang."
+      },
+      "compact-title": {
+        "displayName": "Tiêu đề gọn",
+        "purpose": "Tiêu đề trên màn hình nghiệp vụ."
+      },
+      "compact-number": {
+        "displayName": "Số liệu gọn",
+        "purpose": "Số liệu trên thẻ ở màn hình hẹp."
+      },
+      "panel-title": {
+        "displayName": "Tiêu đề panel",
+        "purpose": "Tiêu đề nhóm nội dung hoặc thao tác."
+      },
+      "field-label": {
+        "displayName": "Nhãn trường",
+        "purpose": "Nhãn nhập liệu theo hệ thiết kế."
+      },
+      "table-heading": {
+        "displayName": "Tiêu đề cột",
+        "purpose": "Tiêu đề cột trong bảng."
+      },
+      "helper": {
+        "displayName": "Chữ hỗ trợ",
+        "purpose": "Giải thích ngắn ở gần dữ liệu hoặc trường nhập."
+      },
+      "mobile-input": {
+        "displayName": "Trường nhập mobile",
+        "purpose": "Cỡ chữ nhập liệu để tránh tự zoom."
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Nút chính",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Hành động chính của form.",
+      "html": "<button type=\"button\" class=\"ds-primary\">Lưu phiếu</button>",
+      "css": ".ds-primary{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;box-sizing:border-box;min-height:44px;border-radius:10px;padding:10px 17px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid;cursor:pointer;transition:background-color .18s,border-color .18s,box-shadow .18s;background:#0071e3;color:#ffffff;border-color:#0071e3;}.ds-primary:hover{background:#0061c3;border-color:#0061c3;}.ds-primary:active{background:#0058b1;border-color:#0058b1;}.ds-primary:focus-visible{outline:3px solid #0071e3;outline-offset:3px;}.ds-primary:disabled{opacity:.65;cursor:default;}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none;}}"
+    },
+    {
+      "name": "Nút xóa",
+      "kind": "button",
+      "description": "Thao tác cần xác nhận trước khi thay đổi dữ liệu.",
+      "html": "<button type=\"button\" class=\"ds-danger\">Xóa ô</button>",
+      "css": ".ds-danger{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;box-sizing:border-box;min-height:44px;border-radius:10px;padding:10px 17px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid;cursor:pointer;transition:background-color .18s,border-color .18s,box-shadow .18s;background:#ffffff;color:#bb3434;border-color:#bb3434;}.ds-danger:hover{background:#bb3434;color:#ffffff;}.ds-danger:active{background:#bb3434;color:#ffffff;}.ds-danger:focus-visible{outline:3px solid #0071e3;outline-offset:3px;}.ds-danger:disabled{opacity:.65;cursor:default;}@media(prefers-reduced-motion:reduce){.ds-danger{transition:none;}}"
+    },
+    {
+      "name": "Trường nhập",
+      "kind": "input",
+      "description": "Nhãn luôn nằm ngoài trường nhập.",
+      "html": "<label class=\"ds-label\" for=\"ds-note\">Ghi chú</label><input class=\"ds-input\" id=\"ds-note\" placeholder=\"Nhập ghi chú\">",
+      "css": ".ds-label{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;display:block;font-size:14px;font-weight:550;color:#4e4e57;margin-bottom:5px;}.ds-input{font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;box-sizing:border-box;width:100%;min-height:46px;border:1px solid #94949d;border-radius:10px;font-size:14px;background:#ffffff;padding:10px 13px;color:#1d1d1f;}.ds-input::placeholder{color:#64646d;}.ds-input:focus{border-color:#0071e3;box-shadow:0 0 0 3px #0071e31c;}.ds-input:focus-visible{outline:3px solid #0071e3;outline-offset:1px;}@media(max-width:991.98px){.ds-input{font-size:16px;min-height:48px;}}"
+    },
+    {
+      "name": "Panel nghiệp vụ",
+      "kind": "card",
+      "description": "Nhóm thông tin hoặc thao tác có cùng mục đích.",
+      "html": "<section class=\"ds-panel\"><h2 class=\"ds-title\">Ô lưu trữ</h2><p class=\"ds-copy\">Thông tin vị trí hàng trong kho.</p></section>",
+      "css": ".ds-panel{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;box-sizing:border-box;background:#fff;border:1px solid #e5e5ea;border-radius:16px;padding:24px;color:#1d1d1f;}.ds-title{font-size:17px;font-weight:650;margin:0 0 12px;}.ds-copy{font-size:15px;line-height:1.6;margin:0;}@media(max-width:991.98px){.ds-panel{padding:20px 16px;}}"
+    },
+    {
+      "name": "Nhãn trạng thái",
+      "kind": "chip",
+      "description": "Luôn có chữ, không truyền trạng thái chỉ bằng màu.",
+      "html": "<span class=\"ds-status\">Đang hoạt động</span>",
+      "css": ".ds-status{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:6px;font-size:11px;font-weight:600;line-height:1.4;white-space:nowrap;background:#f0f0f4;color:#686873;}.ds-status::before{content:\"\";display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;}"
+    }
+  ],
+  "narrative": {
+    "overview": "Bản ghi hệ giao diện đã được lựa chọn trong [cẩm nang dự án](design-system/MASTER.md): gọn, chuyên nghiệp, dễ thao tác, theo cảm hứng Apple. Đây là công cụ để nhập/xuất, tra cứu và duyệt chứng từ; ưu tiên độ rõ ràng và tính nhất quán khi làm việc với dữ liệu.\n\nRazor MVC và Bootstrap được giữ nguyên. Tài liệu này mô tả hệ đang dùng để Impeccable nhận ngữ cảnh, không đặt ra một phong cách thay thế.",
+    "dos": [
+      "Dùng màu ngữ nghĩa đã có khi cùng mục đích; kiểm tra chữ thường tối thiểu 4,5:1 trên nền được render.",
+      "Có focus ring và đường thao tác bằng bàn phím; tôn trọng reduced motion.",
+      "Giữ số liệu thực, trạng thái tiếng Việt và các ràng buộc nghiệp vụ hiện có.",
+      "Khi sửa theme/token, kiểm tra modal, menu mobile, bảng, trạng thái trống/lỗi và bản in cùng các trang bình thường."
+    ],
+    "donts": [
+      "Không thêm KPI/biểu đồ giả, đổi framework hoặc đổi bảng màu khi chỉ sửa khả năng sử dụng."
+    ]
+  }
+}

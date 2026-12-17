@@ -1,0 +1,97 @@
+@using QuanLyKho.Data
+@model ReceiptDetails
+@inject DocumentLotHttpGate LotGate
+@{ ViewData["Title"] = Model.Receipt.ImportCode; }
+<div class="stock-document">
+@if(Model.Receipt.Status=="CHECKING"){<p class="next-step">@(Model.Checks.Count==0?"Cần kiểm hàng. Tách hàng lỗi vào ô cách ly trước khi chốt.":Access.Can(User,Access.PostImport)?"Kiểm tra biên bản mới nhất và chốt nhập khi đủ điều kiện.":"Chờ người có quyền chốt nhập. Hàng chưa thể cấp.")</p>}
+<div class="page-heading stock-document-heading">
+<div><h1>@Model.Receipt.ImportCode</h1><p class="page-description">Phiếu nhập kho</p></div>
+@if(Model.Receipt.PurchaseOrderId is int sourceOrderId){<a asp-controller="Purchases" asp-action="Details" asp-route-id="@sourceOrderId" class="btn btn-outline-secondary">Về đơn mua</a>}
+</div>
+@if(LotGate.IsEnabled&&Model.Receipt.Status=="CHECKING"&&Access.Can(User,Access.Inspect)&&Model.Checks.Count>0){<p><a asp-controller="LotDocuments" asp-action="Receipt" asp-route-id="@Model.Receipt.ImportId" class="btn btn-outline-primary">Phân bổ nhập theo lô</a></p>}
+@if(Model.Receipt.Status!="CANCELLED"){
+@await Html.PartialAsync("_Workflow",(new[]{"Kiểm hàng","Chờ ghi sổ","Hoàn tất"},Model.Receipt.Status=="COMPLETED"?2:Model.Checks.Count>0?1:0))
+}
+
+@if(Model.Receipt.Status=="CHECKING" && Access.Can(User,Access.Receive)){
+<div class="stock-document-toolbar">
+@if(Model.Receipt.PurchaseOrderId.HasValue){<a asp-action="Edit" asp-route-id="@Model.Receipt.ImportId" class="btn btn-outline-primary"><ui-icon name="edit" />Sửa phiếu chưa chốt</a>}
+<form asp-action="Cancel" asp-route-id="@Model.Receipt.ImportId" method="post" data-confirm="Hủy phiếu chưa chốt này?"><button class="btn btn-outline-danger" type="submit">Hủy phiếu chưa chốt</button></form>
+</div>
+}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<section class="panel mb-3">
+<div class="stock-document-section-heading"><h2 id="receipt-summary-title">Hàng nhập kho</h2></div>
+<dl class="stock-document-meta"><div><dt>Kho nhận</dt><dd>@Model.Warehouse</dd></div><div><dt>Trạng thái</dt><dd><status-badge value="@Model.Receipt.Status" /></dd></div></dl>
+<div class="table-responsive"><table class="table stock-document-lines" aria-labelledby="receipt-summary-title"><thead><tr><th scope="col">Sản phẩm</th><th scope="col">Ô nhận</th><th scope="col" class="stock-quantity">Số lượng</th><th scope="col" class="stock-quantity">Đạt</th><th scope="col">Lỗi / ô cách ly</th></tr></thead><tbody>
+@foreach(var line in Model.Lines){
+    var quality=Model.Quality.FirstOrDefault(row=>row.Id==line.Id);
+    <tr><th scope="row">@line.Product</th><td>@line.Location</td><td class="stock-quantity">@line.Quantity.ToString("0.##") @line.BaseUnit</td>
+    <td class="stock-quantity">@(quality?.Good.ToString("0.##") ?? "—")</td>
+    <td>@if(quality is {Bad: >0}){<span>@quality.Bad.ToString("0.##") · @quality.Quarantine</span>
+        @if(Model.PostingId is not null){<small class="d-block text-muted">Đã trả @quality.Returned.ToString("0.##") · còn cách ly @((quality.Bad-quality.Returned).ToString("0.##"))</small>}
+    }else{<span>—</span>}</td></tr>
+}
+</tbody></table></div>
+@if(Model.Receipt.Status=="COMPLETED" && Access.Can(User,Access.ReturnWrite)){<p><a asp-controller="Returns" asp-action="Create" asp-route-kind="supplier" asp-route-sourceId="@Model.Receipt.ImportId">Xuất trả nhà cung cấp từ phiếu này</a></p>}
+@if(Model.PostingId is long postingId){ <p class="mb-0">Mã ghi sổ <strong>@postingId</strong></p> }
+</section>
+@if(Model.Receipt.Status=="CHECKING"&&Model.Checks.Count==0&&Access.Can(User,Access.Receive)){
+<section class="panel mb-3"><details><summary>Tách hàng cần kiểm trước</summary>
+<p class="mt-2">Chuyển một phần sang phiếu nhập mới cùng đơn mua. Tồn chỉ tăng sau khi kiểm và ghi sổ.</p>
+@foreach(var line in Model.Lines.Where(l=>l.Quantity>=1&&(l.Quantity>1||Model.Lines.Count>1))){
+    <form class="d-flex flex-wrap align-items-end gap-2 mb-3" asp-action="Split" asp-route-id="@Model.Receipt.ImportId" method="post">
+    <input type="hidden" name="detailId" value="@line.Id"><input type="hidden" name="expected" value="@InputNumbers.Input(line.Quantity)">
+    <label>@line.Product · @line.Location · @InputNumbers.Display(line.Quantity) @line.BaseUnit
+    <input type="number" class="form-control" min="1" step="1" max="@InputNumbers.Input(Model.Lines.Count==1?line.Quantity-1:line.Quantity)" name="quantity" required></label>
+    <button class="btn btn-outline-primary">Tách để kiểm trước</button></form>
+}
+</details></section>}
+@if(Model.Receipt.Status == "CHECKING" && Access.Can(User,Access.Inspect)){
+<section class="panel mb-3"><h2 class="stock-document-section-title" id="inspection-title">Kiểm hàng nhập</h2>
+<div class="d-flex justify-content-between gap-3 flex-wrap mb-3"><p class="page-description">Đối chiếu số lượng thực nhận trước khi ghi sổ.</p><button type="button" class="btn btn-outline-primary" data-inspection-pass><ui-icon name="check" />Điền tất cả đạt</button></div>
+@if(Model.QuarantineLocations.Count==0){<p class="alert alert-warning">Kho chưa có ô cách ly hoạt động. Nếu có hàng lỗi, báo quản lý bố trí ô trước khi lưu biên bản.</p>}
+@{var saved=ViewData["Draft"] as ImportInspectionForm;}
+@if(saved!=null){<p>Đã khôi phục số đếm tạm. Vui lòng chọn ô cách ly và lưu biên bản.</p>}
+<form asp-action="Inspect" asp-route-id="@Model.Receipt.ImportId" method="post">
+<div class="table-responsive"><table class="table stock-document-lines" aria-labelledby="inspection-title"><thead><tr><th scope="col">Sản phẩm</th><th scope="col">Đạt</th><th scope="col">Lỗi</th><th scope="col">Ô cách ly hàng lỗi</th></tr></thead><tbody>
+@for(int i=0;i<Model.Lines.Count;i++){
+var line=Model.Lines[i];var prior=saved?.Lines.FirstOrDefault(l=>l.ImportDetailId==line.Id);
+<tr><th scope="row">@line.Product · @line.BaseUnit<input name="Lines[@i].ImportDetailId" value="@line.Id" type="hidden"></th>
+<td><input data-inspection-quantity="@InputNumbers.Input(line.Quantity)" name="Lines[@i].GoodQuantity" type="number" step="1" min="0" value="@InputNumbers.Input(prior?.GoodQuantity??0)" class="form-control" aria-label="Đạt dòng @(i+1)" required></td>
+<td><input name="Lines[@i].BadQuantity" type="number" step="1" min="0" value="@InputNumbers.Input(prior?.BadQuantity??0)" class="form-control" aria-label="Lỗi dòng @(i+1)" required></td>
+<td><select name="Lines[@i].QuarantineLocationId" class="form-select" aria-label="Ô cách ly dòng @(i+1)">
+<option value="">Chọn khi có hàng lỗi</option>
+@foreach(var location in Model.QuarantineLocations){<option value="@location.Value">@location.Text</option>}
+</select></td></tr>
+}
+</tbody></table></div>
+<label for="Note" class="form-label">Ghi chú kiểm hàng</label><textarea name="Note" id="Note" class="form-control mb-3" maxlength="300">@saved?.Note</textarea>
+<div class="stock-document-actions"><button class="btn btn-outline-primary" type="submit"><ui-icon name="save" />Lưu biên bản kiểm</button></div>
+</form></section>
+}
+<section class="panel mb-3"><h2 class="stock-document-section-title">Biên bản đã lưu</h2>
+@if(Model.Checks.Count==0){<p>Chưa có biên bản kiểm hàng.</p>}
+@foreach(var check in Model.Checks){<p><strong>Biên bản #@check.ImportCheckId @(check==Model.Checks.First()?"· Dùng khi ghi sổ":"· Lịch sử")</strong> · <status-badge value="@check.Result" /> · @WarehouseTime.Format(check.CheckDate) (VN) · @check.Note</p>
+@if(ViewData["Versions"] is ImportCheckDetail[] versions){
+<ul>@foreach(var row in versions.Where(x=>x.ImportCheckId==check.ImportCheckId)){
+<li>@Model.Lines.FirstOrDefault(l=>l.Id==row.ImportDetailId)?.Product · Đạt @InputNumbers.Display(row.GoodQuantity) · Lỗi @InputNumbers.Display(row.BadQuantity)</li>}</ul>}}
+</section>
+@if(Model.Receipt.Status=="CHECKING" && Access.Can(User,Access.PostImport)){
+<section class="panel stock-document-posting"><h2 class="stock-document-section-title">Ghi sổ phiếu nhập</h2><p>Ghi sổ phần đạt vào ô nhận, phần lỗi vào ô cách ly và khóa biên bản kiểm.</p>
+<form asp-action="Post" asp-route-id="@Model.Receipt.ImportId" method="post">
+<input type="hidden" name="requestId" value="@Model.RequestId">
+<input type="hidden" name="reviewed" value="@Model.Checks.FirstOrDefault()?.ImportCheckId">
+@if(Model.Checks.Count==0){<p class="mb-2">Lưu biên bản kiểm hàng trước khi chốt nhập.</p>}
+<button class="btn btn-primary" type="submit" disabled="@(Model.Checks.Count==0)">Xác nhận chốt nhập</button>
+</form></section>
+}
+</div>
+
+
+
+
+
+
+
+

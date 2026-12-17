@@ -1,0 +1,42 @@
+@model TransferDetails
+@{
+    var mode=Model.Transfer.FromWarehouseId==Model.Transfer.ToWarehouseId?"M":"S";
+    var canPost=Access.Can(User,Access.PostTransfer)||(mode=="S"&&Access.Can(User,Access.Export));
+}
+<link rel="stylesheet" href="~/css/lot-source.css" asp-append-version="true">
+<details class="panel mb-3 lot-source" data-lot-source data-transfer-id="@Model.Transfer.TransferId"
+         data-from-warehouse="@Model.Transfer.FromWarehouseId" data-to-warehouse="@Model.Transfer.ToWarehouseId"
+         data-mode="@mode" data-can-post="@canPost.ToString().ToLowerInvariant()"
+         data-api="@Url.Action("Preview","TransferLotSource",new{id=Model.Transfer.TransferId})">
+    <summary class="h4">Phân bổ lô nguồn — thử nghiệm</summary>
+    <p class="text-muted mt-3">@(mode=="M"?"Chọn lượng theo từng lô để chuyển vị trí. Tồn chuyển vào không tài trợ cho lượng xuất của ô nguồn.":"Đối chiếu đề nghị FEFO/FIFO của server. Xuất nguồn chỉ đưa hàng lên đường; kho đích xác nhận nhận riêng.") Lượng hiển thị là đơn vị cơ sở.</p>
+    <div data-source-error role="alert" tabindex="-1" class="alert alert-danger" hidden></div>
+    <p data-source-status role="status" aria-live="polite">Chưa tải ảnh chụp nguồn.</p>
+    <button id="lot-source-load" data-source-load type="button" class="btn btn-outline-primary mb-3">Tải nguồn và đề nghị lô</button>
+    <div data-source-editor hidden>
+        <p data-source-clock class="text-muted"></p>
+        <p data-source-authority class="text-muted"></p>
+        <p id="lot-source-amount-help" class="text-muted">Nhập số nguyên không âm, không dùng dấu thập phân hoặc dấu phân cách hàng nghìn. Giữ hàng, hạn và tồn được server kiểm lại khi chốt.</p>
+        <div data-source-rows></div>
+        <button data-source-save type="button" class="btn btn-primary"><ui-icon name="save" />Lưu nháp phân bổ nguồn</button>
+    </div>
+    <section data-source-intent class="border rounded p-3 mt-3" aria-label="Phân bổ nguồn đã khóa" hidden>
+        <h2 class="h5">Phân bổ nguồn đã khóa</h2>
+        <p>Mã yêu cầu: <strong data-source-request class="source-identity"></strong></p>
+        <ul data-source-summary></ul>
+        <p class="text-muted">Dấu đối chiếu nội dung: <span data-source-hash class="source-identity"></span></p>
+        <p class="text-muted">Lưu nháp chưa đổi tồn. Chỉ chốt sau khi đọc lại đúng mã và dấu intent, rồi đối chiếu nội dung trên.</p>
+        <button data-source-post type="button" class="btn btn-primary" disabled>@(mode=="M"?"Xác nhận ghi sổ chuyển vị trí":"Xác nhận ghi sổ xuất nguồn")</button>
+    </section>
+    <section class="border-top pt-3 mt-3" aria-labelledby="lot-source-recovery-title">
+        <h2 id="lot-source-recovery-title" class="h5">Đối soát khi chưa rõ kết quả</h2>
+        <label for="lot-source-recovery" class="form-label">Mã nháp nguồn cần kiểm tra</label>
+        <input id="lot-source-recovery" data-source-recovery type="text" maxlength="36" class="form-control mb-2 source-identity" spellcheck="false" autocomplete="off">
+        <button data-source-check type="button" class="btn btn-outline-primary">Đọc lại trạng thái nguồn</button>
+        <p class="text-muted mt-2">Giữ cùng mã và nội dung gốc khi mất phản hồi. Sau khi đóng trang hoặc mất intent gốc, chỉ đọc và đối soát; không tự dựng nháp từ tồn hiện tại. Cần quyền chốt và đúng owner để đọc trạng thái nguồn.</p>
+    </section>
+    <a asp-controller="Transfers" asp-action="Details" asp-route-id="@Model.Transfer.TransferId" class="d-inline-block mt-3">Xem lại phiếu và lịch sử ghi sổ</a>
+    <script type="application/json" data-source-labels>@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Lines.Select(x=>new{id=x.Id,product=x.Product,from=x.From,to=x.To,quantity=x.Quantity.ToString("0.############################",System.Globalization.CultureInfo.InvariantCulture)})))</script>
+    <noscript><p role="alert">Cần JavaScript để phân bổ nguồn theo lô. Chưa gửi yêu cầu lô nào từ khối này; không suy kết quả ghi sổ khi chưa đối soát.</p></noscript>
+</details>
+<script type="module" src="~/js/lot-source.js" asp-append-version="true"></script>

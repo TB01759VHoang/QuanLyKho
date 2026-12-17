@@ -1,0 +1,16 @@
+@model RoleForm
+@{ViewData["Title"]="Thiết lập vai trò";}
+<h1>Thiết lập vai trò</h1>
+<form asp-action="Role" asp-route-id="@Model.Id" method="post" class="panel">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control mb-4" required maxlength="50"><span asp-validation-for="Name" class="text-danger"></span>
+<fieldset><legend class="h5">Quyền thao tác</legend>
+<div class="row g-3">
+@foreach(var permission in Model.Permissions){
+<div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="PermissionCodes" id="permission-@permission.Key" value="@permission.Key" checked="@Model.PermissionCodes.Contains(permission.Key)"><label class="form-check-label" for="permission-@permission.Key">@permission.Value</label></div></div>
+}
+</div></fieldset>
+<button class="btn btn-primary mt-4" type="submit"><ui-icon name="save" />Lưu vai trò</button>
+</form>
+
+

@@ -1,0 +1,74 @@
+@using QuanLyKho.Data
+@model PurchaseDetails
+@{ ViewData["Title"] = Model.Order.OrderCode; var stage=ViewData["ReceivingStage"] as string??Model.Order.Status; }
+<a asp-action="Index">Đơn mua</a>
+<h1 class="mt-3">@Model.Order.OrderCode</h1>
+@if(Model.Order.Status!="CANCELLED"){
+@await Html.PartialAsync("_Workflow",(new[]{"Chờ duyệt","Nhập hàng",stage=="CLOSED"?"Đã đóng phần thiếu":"Nhận đủ"},stage=="NEW"?0:stage is "COMPLETED" or "CLOSED"?2:1))
+}
+
+<section class="panel mb-3">
+@if(Model.Order.Status=="NEW" && Access.Can(User,Access.PurchaseWrite)){
+<div class="d-flex gap-3 align-items-center flex-wrap mb-3">
+<a asp-action="Edit" asp-route-id="@Model.Order.PurchaseOrderId" class="btn btn-outline-primary"><ui-icon name="edit" />Sửa đơn nháp</a>
+<form asp-action="Cancel" asp-route-id="@Model.Order.PurchaseOrderId" method="post" data-confirm="Hủy đơn nháp này?"><button class="btn btn-outline-danger" type="submit">Hủy đơn nháp</button></form>
+</div>
+}
+<p>@Model.Supplier · @Model.Warehouse · <strong>@ReceivingProgress.Label(stage)</strong>@if(stage is "PARTIAL" or "COMPLETED" or "CLOSED"){<span> · @Model.Lines.Count(l=>l.Received>=l.Quantity)/@Model.Lines.Count dòng đã nhận đủ</span>}</p>
+@if(Model.Approval is { } approval){<p>Người duyệt <strong>@approval.Actor</strong> · @WarehouseTime.Format(approval.CreatedAt) (giờ Việt Nam)</p>}
+<div class="table-responsive"><table class="table"><thead><tr><th>Sản phẩm</th><th>Đặt mua</th>@if(Access.Can(User,Access.ViewPrices)){<th>Đơn giá</th>}<th>Đã nhận đạt</th><th>Còn chờ nhận đạt</th><th>Lỗi / đã trả</th></tr></thead><tbody>
+@foreach(var line in Model.Lines) { <tr><td>@line.Product</td><td>@OrderUnits.DisplayQuantity(line.Quantity,line.UnitFactor).ToString("0.##")@if(line.UnitLabel is not null){<span> @line.UnitLabel</span>}</td>@if(Access.Can(User,Access.ViewPrices)){<td>@line.UnitPrice</td>}<td>@OrderUnits.DisplayQuantity(line.Received,line.UnitFactor).ToString("0.##")</td><td>@OrderUnits.DisplayQuantity(line.Remaining,line.ReceivingFactor).ToString("0.##")@if(line.ReceivingFactor!=line.UnitFactor){<small> đơn vị cơ sở</small>}</td><td>@if(line.Rejected>0){<span>@line.Rejected.ToString("0.##") / @line.RejectedReturned.ToString("0.##") đơn vị cơ sở</span>}else{<span>—</span>}</td></tr> }
+</tbody></table></div>
+@if(Model.Lines.Any(l=>l.Rejected>0||l.Closed>0)){
+    <h3 class="h5">Thiếu giao và thiếu hàng đạt</h3>
+    @foreach(var l in Model.Lines.Where(l=>l.Rejected>0||l.Closed>0)){
+        <p>@l.Product · Thực nhận @InputNumbers.Display(l.Received+l.Rejected) · Đạt @InputNumbers.Display(l.Received) · Lỗi @InputNumbers.Display(l.Rejected) · Chưa giao @InputNumbers.Display(Math.Max(0,l.Quantity-l.Received-l.Rejected)) · Còn cần đạt @InputNumbers.Display(l.Remaining) @if(l.Closed>0){<span>· Đã đóng @InputNumbers.Display(l.Closed)</span>} (đơn vị cơ sở)</p>
+    }
+    @if(Model.Lines.Any(l=>l.Rejected>0 && l.Remaining>0)){
+        <p class="form-text">Dùng số còn cần đạt khi đề nghị giao bù. Số này đã tính phần hàng cần thay thế và phần thiếu đã đóng.</p>
+    }
+}
+@if(stage is "COMPLETED" or "CLOSED"){<details><summary>Lịch giao và ngoại lệ</summary><partial name="_FollowUp" model="Model" /></details>}
+else{<partial name="_FollowUp" model="Model" />}
+@if(ViewData["Creator"] is string creator){
+    <p>Người lập · @creator</p>
+    @if(ViewData["Reviewers"] is string[] reviewers){
+    <p>Đơn mua mới cần người khác duyệt ở mọi mức tiền. @(reviewers.Length==0?"Liên hệ quản trị để phân công người duyệt tại kho.":"Người có thể duyệt · "+string.Join(", ",reviewers))</p>}
+    @if(ViewData["OverlapReason"] is string why&&!string.IsNullOrWhiteSpace(why)){<p>Lý do đặt thêm · @why</p>}
+    @if(Model.Order.Status=="NEW"&&ViewData["IsOwn"] is true){<p class="alert alert-info">Đơn của bạn cần người duyệt khác tại kho hoặc quản trị viên độc lập.</p>}
+}
+@if (Model.Order.Status == "NEW" && Access.Can(User, Access.ApprovePurchase)&&ViewData["IsOwn"] is not true) {
+<form asp-action="Approve" asp-route-id="@Model.Order.PurchaseOrderId" method="post"><input type="hidden" name="version" value="@Model.Version" /><button class="btn btn-primary" type="submit">Duyệt đơn mua</button></form>
+}
+@if (Model.Order.Status is "APPROVED" or "PARTIAL" && Access.Can(User, Access.Receive) && Model.Lines.Any(line => line.Remaining>line.Waiting)) {
+<a class="btn btn-primary" asp-controller="Imports" asp-action="Create" asp-route-orderId="@Model.Order.PurchaseOrderId">Lập phiếu nhập</a>
+}
+</section>
+@if(ViewData["ArrivalEnabled"] is true){
+    var expected=ViewData["ExpectedOn"] as DateOnly?;
+    <section class="panel mb-3">
+        <h2 class="h4">Ngày hẹn nhập kho</h2>
+        @if(expected.HasValue){<p>Đã hẹn @expected.Value.ToString("dd/MM/yyyy") @(expected<WarehouseTime.Today?"· Quá hạn":"")</p>}
+        else{<p>Chưa tính vào lượng hàng hẹn về.</p>}
+        @if(Access.Can(User,Access.PurchaseWrite)){
+            <form asp-action="Arrival" asp-route-id="@Model.Order.PurchaseOrderId" method="post" class="d-flex flex-wrap gap-2 align-items-end">
+                <div><label for="arrival" class="form-label">Ngày nhà cung cấp xác nhận</label>
+                <input class="form-control" type="date" id="arrival" name="expectedOn" min="@WarehouseTime.Today.ToString("yyyy-MM-dd")" required /></div>
+                <button class="btn btn-outline-primary"><ui-icon name="save" />Lưu ngày hẹn</button>
+                @if(expected.HasValue){<button formnovalidate name="clear" value="true" class="btn btn-outline-danger">Bỏ ngày hẹn</button>}
+            </form>
+        }
+    </section>
+}
+<section class="panel"><h2 class="h4">Phiếu nhập liên quan</h2>
+@if (Model.Receipts.Count == 0) { <p>Chưa có phiếu nhập.</p> }
+@foreach(var receipt in Model.Receipts) { <div class="related-document"><span class="code">@receipt.Code</span><status-badge value="@receipt.Status" /><a asp-controller="Imports" asp-action="Details" asp-route-id="@receipt.Id" class="compact-action eye detail-link" aria-label="Xem chi tiết @receipt.Code" title="Xem chi tiết @receipt.Code"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a></div> }
+</section>
+
+
+
+
+
+
+
+

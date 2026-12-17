@@ -1,0 +1,13 @@
+﻿@model (int Index, OrderLineInput Line)
+<td class="order-unit-cell">
+    <input type="hidden" name="Lines[@Model.Index].SourceLineId" value="@Model.Line.SourceLineId">
+    <select name="Lines[@Model.Index].TransactionUnitId" class="form-select" data-transaction-unit aria-label="Đơn vị dòng @(Model.Index+1)">
+        <option value="0">Đơn vị cơ sở</option>
+        @if (Model.Line.Unit is { } saved){
+            <option value="@saved.UnitId" data-product="@Model.Line.ProductId" data-saved-unit selected="@((saved.UnitId == Model.Line.TransactionUnitId))">@saved.Label · đã lưu</option>
+        }else if(Model.Line.TransactionUnitId>0){
+            <option value="@Model.Line.TransactionUnitId" selected data-current-unit>Đơn vị đã chọn</option>
+        }
+    </select>
+</td>
+

@@ -1,0 +1,32 @@
+﻿@model CustomerContactForm
+<div class="modal fade" id="new-sales-customer" tabindex="-1" aria-labelledby="new-sales-customer-title">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="CreateCustomer" method="post" class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="new-sales-customer-title">Thêm khách hàng</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="page-description">Hệ thống tự tạo mã khách hàng khi lưu.</p>
+                <div class="alert alert-danger" data-customer-errors role="alert" hidden></div>
+                <div class="mb-3">
+                    <label for="new-customer-name" class="form-label">Tên khách hàng</label>
+                    <input asp-for="Name" id="new-customer-name" class="form-control" maxlength="150" required>
+                </div>
+                <div class="mb-3">
+                    <label for="new-customer-phone" class="form-label">Điện thoại <span class="text-muted">(tùy chọn)</span></label>
+                    <input asp-for="Phone" id="new-customer-phone" type="tel" class="form-control" autocomplete="tel" maxlength="20">
+                </div>
+                <div>
+                    <label for="new-customer-email" class="form-label">Email <span class="text-muted">(tùy chọn)</span></label>
+                    <input asp-for="Email" id="new-customer-email" type="email" class="form-control" autocomplete="email" maxlength="120">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary"><ui-icon name="save" />Lưu khách hàng</button>
+            </div>
+        </form>
+    </div>
+</div>
+

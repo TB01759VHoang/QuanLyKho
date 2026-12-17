@@ -1,0 +1,55 @@
+@model ProductUnitsDetails
+@{ ViewData["Title"] = "Đơn vị và quy đổi"; }
+<div class="page-heading"><div><a asp-action="Edit" asp-route-id="@Model.Id">Chi tiết sản phẩm</a>
+    <h1 class="mt-2">@Model.Name</h1><p class="page-description">@Model.Code · Đơn vị cơ sở @Model.BaseUnit</p></div></div>
+<section class="panel">
+    <h2 class="h4">Đơn vị và quy đổi</h2>
+    @if (!Model.Enabled){
+        <p class="mb-3">Chế độ đa đơn vị đang tắt. Quản trị viên có thể bật trong Cài đặt vận hành.</p>
+    }
+    @foreach (var conversion in Model.Conversions){
+        var unitName=Model.AvailableUnits.FirstOrDefault(unit => unit.Value == conversion.UnitId.ToString())?.Text;
+        <form asp-action="SaveUnit" asp-route-id="@Model.Id" method="post" class="py-3 border-top">
+            <input type="hidden" name="unitId" value="@conversion.UnitId">
+            <fieldset disabled="@(!Model.Enabled)">
+                <legend class="h6">@unitName · @(conversion.IsActive ? "Đang dùng" : "Ngừng dùng")</legend>
+                <div class="row align-items-end g-3">
+                    <div class="col-md-3"><label class="form-label" for="factor-@conversion.UnitId">@Model.BaseUnit trong 1 @unitName</label>
+                        <input class="form-control" name="factor" id="factor-@conversion.UnitId" type="number" min="1" step="1" required
+                               value="@conversion.Factor.ToString(System.Globalization.CultureInfo.InvariantCulture)"></div>
+                    <div class="col-md-3"><label class="form-label" for="price-@conversion.UnitId">Giá bán (đ/@unitName)</label>
+                        <input class="form-control" name="listPrice" id="price-@conversion.UnitId" type="number" min="1" step="1"
+                               value="@conversion.ListPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture)"></div>
+                    <div class="col-md-4 d-flex gap-3 flex-wrap">
+                        <label><input type="checkbox" name="canPurchase" value="true" checked="@conversion.CanPurchase"> Mua</label>
+                        <label><input type="checkbox" name="canSell" value="true" checked="@conversion.CanSell"> Bán</label>
+                        <label><input type="checkbox" name="isActive" value="true" checked="@conversion.IsActive"> Đang dùng</label>
+                    </div>
+                    <div class="col-md-2"><button class="btn btn-outline-primary" type="submit"><ui-icon name="save" />Lưu quy đổi</button></div>
+                </div>
+            </fieldset>
+        </form>
+    }
+    @if (Model.Enabled && Model.AvailableUnits.Any(unit => Model.Conversions.All(row => row.UnitId.ToString() != unit.Value))){
+        <form asp-action="SaveUnit" asp-route-id="@Model.Id" method="post" class="row align-items-end g-3 mt-2 pt-3 border-top">
+            <input type="hidden" name="isActive" value="true">
+            <div class="col-md-3"><label class="form-label" for="unit-new">Đơn vị bổ sung</label>
+                <select name="unitId" id="unit-new" class="form-select" required>
+                    <option value="">Chọn đơn vị</option>
+                    @foreach (var unit in Model.AvailableUnits.Where(unit => Model.Conversions.All(row => row.UnitId.ToString() != unit.Value))){
+                        <option value="@unit.Value">@unit.Text</option>
+                    }
+                </select></div>
+            <div class="col-md-2"><label class="form-label" for="factor-new">Số @Model.BaseUnit</label>
+                <input class="form-control" name="factor" type="number" id="factor-new" min="1" step="1" required></div>
+            <div class="col-md-3"><label class="form-label" for="price-new">Giá bán (đ/đơn vị bổ sung)</label>
+                <input class="form-control" name="listPrice" id="price-new" type="number" min="1" step="1"></div>
+            <div class="col-md-2 d-flex gap-2 flex-wrap">
+                <label><input type="checkbox" name="canPurchase" value="true" checked> Mua</label>
+                <label><input type="checkbox" name="canSell" value="true"> Bán</label>
+            </div>
+            <div class="col-md-2"><button class="btn btn-primary" type="submit">Thêm đơn vị</button></div>
+        </form>
+    }
+</section>
+

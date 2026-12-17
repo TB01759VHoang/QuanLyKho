@@ -1,0 +1,56 @@
+@model QuanLyKho.Controllers.ExceptionScreen
+@{var d=Model.Request;var id=d.Request.RequestId;ViewData["Title"]="Hoàn hàng và đối chiếu";}
+<a asp-controller="DepartmentRequests" asp-action="Details" asp-route-id="@id">@d.Request.RequestCode</a>
+<h1>Hoàn vật tư nội bộ</h1>
+<p>Chỉ hàng đã xác nhận nhận mới có thể hoàn. Kho kiểm tra trước khi quản lý ghi tăng tồn.</p>
+@if(d.CanCopy){
+@foreach(var issue in d.Issues.Where(i=>i.ReceivedAt!=null)){
+@foreach(var line in issue.Allocations.GroupBy(a=>a.LineId)){
+var issued=line.Sum(a=>a.Quantity);
+var received=d.Cases.Where(c=>c.IssueId==issue.IssueId&&c.LineId==line.Key&&c.Resolution!=null)
+    .Select(c=>c.Actual).Append(issued).Min();
+var q=received-Model.Returns.Where(t=>t.LineId==line.Key&&t.IssueId==issue.IssueId&&t.Rejected==null).Sum(t=>t.Quantity);
+var l=d.Lines.Single(x=>x.LineId==line.Key);
+if(q<=0)continue;
+<form asp-action="Return" asp-route-id="@id" method="post" class="panel row g-2 align-items-end mb-3">
+<input name="issue" type="hidden" value="@issue.IssueId"><input name="line" type="hidden" value="@line.Key">
+<p class="fw-bold">Đợt #@issue.IssueId · @l.Product · Còn có thể hoàn @InputNumbers.Display(q) @l.Unit</p>
+<label class="col-md-3">Số lượng hoàn<input name="quantity" type="number" class="form-control" min="1" max="@InputNumbers.Input(q)" step="1" required></label>
+<label class="col-md">Lý do và tình trạng<input class="form-control" name="reason" maxlength="250" required></label>
+<div class="col-md-auto"><button class="btn btn-primary">Gửi kho kiểm tra</button></div></form>}}}
+@foreach(var t in Model.Returns){
+<section class="panel mb-3"><h2 class="h5">Hoàn #@t.ReturnId · @t.Product · @InputNumbers.Display(t.Quantity)</h2>
+<p>Đợt #@t.IssueId · @t.Reason</p>
+@if(t.Rejected!=null){<p>Từ chối · @t.Rejected</p>}
+else if(t.PostingId.HasValue){<p>Đã nhận lại · Ghi sổ #@t.PostingId</p>}
+else if(t.AdjustmentId!=null){
+<p>@(t.Bad==true?"Hàng lỗi, đưa vào cách ly":"Hàng đạt") · Chờ quản lý chốt nhập lại</p>
+@if(Model.Supervisor){<form asp-action="Post" asp-route-id="@id" method="post"><button class="btn btn-primary" name="entry" value="@t.ReturnId">Xác nhận ghi tăng tồn</button></form>}}
+else if(Model.Warehouse&&Access.Can(User,Access.DepartmentIssue)){
+<form asp-action="Inspect" asp-route-id="@id" method="post" class="d-flex flex-wrap align-items-end gap-2">
+<input name="entry" type="hidden" value="@t.ReturnId">
+<label>Tình trạng<select class="form-select" name="bad"><option value="false">Đạt</option><option value="true">Lỗi</option></select></label>
+<label>Ô nhận<select name="bin" required class="form-select"><option value="">Chọn ô</option>
+@foreach(var b in Model.Bins){<option value="@b.LocationId">@b.LocationCode @(b.IsQuarantine?"· Cách ly":"")</option>}</select></label>
+<button class="btn btn-outline-primary">Đã kiểm và nhận</button></form>
+<form asp-action="Inspect" asp-route-id="@id" method="post" class="d-flex align-items-end gap-2 mt-2">
+<label>Lý do từ chối<input name="reject" required maxlength="250" class="form-control"></label>
+<button name="entry" value="@t.ReturnId" class="btn btn-outline-danger">Từ chối</button></form>}
+else{<p>Chờ kho kiểm tra</p>}</section>}
+@if(Model.Warehouse){
+<section class="panel mb-3"><h2 class="h5">Thiếu thực tế tại ô</h2>
+<p>Báo thiếu tạm ngừng phân bổ phần nghi lệch. Chỉ biên bản kiểm kê đã duyệt và ghi sổ mới thay đổi tồn.</p>
+@if(d.CanIssue){
+<form asp-action="Short" asp-route-id="@id" method="post" class="row g-2 align-items-end">
+<label class="col-md">Sản phẩm<select class="form-select" name="product">@foreach(var l in d.Lines){<option value="@l.ProductId">@l.Product</option>}</select></label>
+<label class="col-md">Ô nguồn<select name="bin" class="form-select">@foreach(var b in Model.Bins.Where(x=>!x.IsQuarantine)){<option value="@b.LocationId">@b.LocationCode</option>}</select></label>
+<label class="col-md">Lượng thiếu<input type="number" min="1" step="1" required name="quantity" class="form-control"></label>
+<label class="col-md">Ghi nhận tại kệ<input name="reason" required maxlength="250" class="form-control"></label>
+<div class="col-md-auto"><button class="btn btn-outline-primary">Báo thiếu</button></div></form>}
+@foreach(var c in Model.Alerts){
+<p class="mt-3">@c.Bin · @c.Product · Thiếu @InputNumbers.Display(c.Quantity) · @c.Reason</p>
+@if(Model.Supervisor){<form asp-action="Resolve" asp-route-id="@id" method="post" class="d-flex align-items-end gap-2 flex-wrap">
+<label>Biên bản xác minh hoặc kiểm kê<input class="form-control" required maxlength="250" name="reason"></label>
+<button class="btn btn-outline-secondary" name="entry" value="@c.CaseId">Kết thúc tạm giữ</button></form>}}
+@if(Access.Can(User,Access.Count)){<a asp-controller="Counts" asp-action="Create" asp-route-warehouseId="@d.Request.WarehouseId" asp-route-blind="true">Mở kiểm kê độc lập</a>}
+</section>}

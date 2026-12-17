@@ -1,0 +1,172 @@
+@using QuanLyKho.Data
+@model ExportDetails
+@inject DocumentLotHttpGate LotGate
+@{ViewData["Title"]=Model.Receipt.ExportCode;}
+<div class="stock-document">
+@if(Model.Receipt.Status=="APPROVED"){<p class="next-step">@(Access.Can(User,Access.PostExport)?"Kiểm tra ô và lượng thực lấy trước khi chốt xuất.":"Chờ người có quyền chốt xuất. Hàng chưa được trừ khỏi kho.")</p>}
+@if(ViewData["Replacement"] is int original&&original>0){<p>Xuất cấp bù theo <a asp-controller="Returns" asp-action="Details" asp-route-kind="customer" asp-route-id="@original">phiếu khách trả #@original</a></p>}
+<div class="page-heading stock-document-heading">
+<div><h1>@Model.Receipt.ExportCode</h1><p class="page-description">Phiếu xuất kho</p></div>
+@if(Model.Receipt.SalesOrderId is int sourceOrderId){<a asp-controller="Sales" asp-action="Details" asp-route-id="@sourceOrderId" class="btn btn-outline-secondary">Về đơn bán</a>}
+</div>
+@if(LotGate.IsEnabled&&Model.Receipt.Status=="APPROVED"&&Access.Can(User,Access.Export)){<p><a asp-controller="LotDocuments" asp-action="Export" asp-route-id="@Model.Receipt.ExportId" class="btn btn-outline-primary">Lấy hàng và phân bổ theo lô</a></p>}
+@if(Model.Receipt.Status!="CANCELLED"){
+    var done=Model.Lines.Count>0 && Model.Lines.All(l=>l.Delivered==l.Quantity);
+    var returns=ViewData["Back"] as QuanLyKho.Controllers.BackToDock[] ?? [];
+    var returned=returns.Where(r=>r.PostingId.HasValue).Select(r=>r.DeliveryId).ToHashSet();
+    var accounted=returned.Count>0 && Model.Lines.All(l=>l.Remaining==0)
+        && Model.Deliveries.All(d=>d.DeliveryStatus is "DRAFT" or "CANCELLED" or "DELIVERED" || returned.Contains(d.DeliveryId));
+    var waiting=Model.Deliveries.Any(d=>d.DeliveryStatus=="WAITING");
+    var problem=Model.Deliveries.Any(d=>d.DeliveryStatus=="FAILED" && !returned.Contains(d.DeliveryId));
+    var moving=Model.Deliveries.Any(d=>d.DeliveryStatus=="SHIPPING");
+    var partial=Model.Lines.Any(l=>l.Delivered>0);
+    string current=accounted?"Đã xử lý hoàn kho":problem?"Cần xử lý giao hàng":moving?"Đang giao":partial?"Đã giao một phần":"Chờ bàn giao";
+    int step=Model.Receipt.Status!="COMPLETED"?0:done?3:accounted||moving||waiting||problem||partial?2:1;
+    @await Html.PartialAsync("_Workflow",(new[]{"Chờ ghi sổ","Chờ phân giao",done?"Bàn giao":current,"Đã giao"},step))
+}
+
+@if(Model.Receipt.Status=="APPROVED" && Access.Can(User,Access.Export)){
+<div class="stock-document-toolbar">
+@if(Model.Receipt.SalesOrderId.HasValue){<a asp-action="Edit" asp-route-id="@Model.Receipt.ExportId" class="btn btn-outline-primary"><ui-icon name="edit" />Sửa phiếu chưa chốt</a>}
+<form asp-action="Cancel" asp-route-id="@Model.Receipt.ExportId" method="post" data-confirm="Hủy phiếu chưa chốt này?"><button class="btn btn-outline-danger" type="submit">Hủy phiếu chưa chốt</button></form>
+</div>
+}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<section class="panel mb-3">
+<div class="stock-document-section-heading"><h2 id="export-summary-title">Hàng xuất kho</h2></div>
+<dl class="stock-document-meta"><div><dt>Kho xuất</dt><dd>@Model.Warehouse</dd></div><div><dt>Trạng thái</dt><dd><status-badge value="@Model.Receipt.Status" /></dd></div></dl>
+<div class="table-responsive"><table class="table stock-document-lines" aria-labelledby="export-summary-title"><thead><tr><th scope="col">Sản phẩm</th><th scope="col">Ô lấy hàng</th><th scope="col" class="stock-quantity">Số xuất</th><th scope="col" class="stock-quantity">Đã phân giao</th><th scope="col" class="stock-quantity">Còn phân giao</th><th scope="col" class="stock-quantity">Khách đã nhận</th></tr></thead><tbody>
+@foreach(var line in Model.Lines){<tr><th scope="row">@line.Product</th><td>@line.Location</td><td class="stock-quantity">@InputNumbers.Display(line.Quantity) @line.Unit</td><td class="stock-quantity">@InputNumbers.Display(line.Allocated)</td><td class="stock-quantity">@InputNumbers.Display(line.Remaining)</td><td class="stock-quantity">@InputNumbers.Display(line.Delivered)</td></tr>}
+</tbody></table></div>
+@if(Model.Receipt.Status=="COMPLETED" && Access.Can(User,Access.ReturnWrite)){<p><a asp-controller="Returns" asp-action="Create" asp-route-kind="customer" asp-route-sourceId="@Model.Receipt.ExportId">Nhận khách trả từ phiếu này</a></p>}
+@if(Model.PostingId is long postingId){<p>Mã ghi sổ <strong>@postingId</strong></p>}
+@if(Model.PostingId.HasValue && Model.Receipt.SalesOrderId.HasValue && Access.Can(User, Access.SalesPrices)){
+<a asp-action="Bill" asp-route-id="@Model.Receipt.ExportId" class="btn btn-outline-primary">Phiếu tính tiền</a>
+}
+@if(Model.Receipt.Status=="APPROVED" && Access.Can(User,Access.PostExport)){
+<div class="stock-document-posting stock-document-posting-inline">
+<h2 class="stock-document-section-title">Ghi sổ phiếu xuất</h2>
+<p>Chốt phiếu trừ tồn tại ô nguồn và khóa chỉnh sửa phiếu.</p>
+<form asp-action="Post" asp-route-id="@Model.Receipt.ExportId" method="post"><input type="hidden" name="requestId" value="@Model.RequestId"><button class="btn btn-primary" type="submit">Xác nhận chốt xuất</button></form>
+</div>
+}
+@if(Model.Receipt.Status=="COMPLETED" && Access.Can(User,Access.Deliver) && Model.Lines.Any(line=>line.Remaining>0)){
+<a asp-controller="Deliveries" asp-action="Create" asp-route-exportId="@Model.Receipt.ExportId" class="btn btn-primary">Lập đợt giao</a>
+}
+</section>
+<section class="panel"><h2 class="stock-document-section-title">Các đợt giao</h2>
+@if(Model.Deliveries.Count==0){<p>Chưa có đợt giao.</p>}
+@foreach(var delivery in Model.Deliveries){
+var back=(ViewData["Back"] as QuanLyKho.Controllers.BackToDock[])?.FirstOrDefault(b=>b.DeliveryId==delivery.DeliveryId);
+var assigned=(ViewData["Assigned"] as QuanLyKho.Controllers.DispatchAssignment[])?.SingleOrDefault(a=>a.DeliveryId==delivery.DeliveryId);
+var pickup=delivery.DeliveryMethod=="PICKUP";
+var editable=delivery.DeliveryStatus is "WAITING" or "DRAFT";
+var ready=delivery.DeliveryStatus is "WAITING" or "FAILED";
+var accepting=delivery.DeliveryStatus=="SHIPPING" || (pickup && ready);
+var method=delivery.DeliveryMethod switch{"PICKUP"=>"Khách đến lấy","INTERNAL"=>"Tài xế nội bộ","CARRIER"=>delivery.Carrier,_=>"Giao hàng"};
+<div class="border-bottom py-3 text-break" id="trip-@delivery.DeliveryId">
+<div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+<h3 class="h6 m-0">@delivery.DeliveryCode</h3>
+@if(back!=null){<strong>@(back.PostingId.HasValue?"Đã hoàn kho":"Đang nhận lại")</strong>}
+else{<status-badge value="@delivery.DeliveryStatus" />}
+<span>@method</span>
+@if(delivery.PlannedUtc is DateTime due){<span>· Hẹn @(due.AddHours(7).TimeOfDay==TimeSpan.Zero?WarehouseTime.Day(due).ToString("dd/MM/yyyy"):WarehouseTime.Format(due))</span>}
+</div>
+@if(Access.Can(User,Access.Deliver)){
+    <p class="mb-1">@delivery.Recipient @delivery.RecipientPhone</p>
+    @if(delivery.DeliveryNote!=null){<p>Ghi chú · @delivery.DeliveryNote</p>}
+    @if(editable){
+        <div class="d-flex gap-3 align-items-baseline flex-wrap mb-2">
+        @if(assigned==null){<a asp-controller="Deliveries" asp-action="Create" asp-route-exportId="@Model.Receipt.ExportId" asp-route-id="@delivery.DeliveryId">@(delivery.DeliveryStatus=="DRAFT"?"Tiếp tục bản nháp":"Sửa đợt giao")</a>}
+        else{<span>Thu hồi chuyến trước khi sửa.</span>}
+        <details><summary>Hủy đợt giao</summary>
+            <form asp-controller="Deliveries" asp-action="Cancel" asp-route-id="@delivery.DeliveryId" method="post" class="d-flex flex-wrap gap-2 align-items-end" data-confirm="Hủy đợt này và giải phóng số lượng phân giao?">
+                <input type="hidden" name="revision" value="@Convert.ToHexString(delivery.Revision)">
+                <label>Lý do hủy<input name="reason" maxlength="250" class="form-control" required></label>
+                <button class="btn btn-outline-danger">Xác nhận hủy</button>
+            </form>
+        </details>
+        </div>
+    }
+}
+@if(delivery.DeliveryStatus=="DRAFT"){<p>Bản nháp chưa giữ số lượng phân giao.</p>}
+@if(back==null && (ready||delivery.DeliveryStatus=="SHIPPING") && delivery.DeliveryMethod is "INTERNAL" or "LEGACY" && ViewData["Drivers"] is QuanLyKho.Controllers.NamedDriver[] drivers){
+<form asp-controller="Drivers" asp-action="Assign" asp-route-id="@delivery.DeliveryId" method="post" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+<input type="hidden" name="revision" value="@Convert.ToHexString(delivery.Revision)">
+@if(assigned!=null){
+<p>@assigned.UserName · @assigned.Parcels kiện · Đến @WarehouseTime.Format(assigned.ExpiresAt)</p>
+<button class="btn btn-outline-danger" name="revoke" value="@assigned.AssignmentId">Thu hồi chuyến</button>}
+else if(drivers.Length>0){
+<label>Tài xế<select name="driver" required class="form-select"><option value="">Chọn tài xế</option>@foreach(var driver in drivers){<option value="@driver.UserId">@driver.UserName</option>}</select></label>
+<label>Số kiện<input class="form-control" type="number" name="parcels" min="1" max="9999" required></label>
+<label>Số giờ được xem<input class="form-control" type="number" name="hours" min="1" max="48" value="8" required></label>
+<button class="btn btn-outline-primary">Phân chuyến</button>}
+else{<p>Cần tài khoản Tài xế theo chuyến để phân công nội bộ.</p>}
+</form>}
+<p>@delivery.DeliveryAddress</p>
+@{var pieces=Model.Items.Where(x=>x.DeliveryId==delivery.DeliveryId).ToArray();}
+<ul>@foreach(var piece in pieces){<li>@piece.Product · @InputNumbers.Display(piece.Quantity) @piece.Unit</li>}</ul>
+@if(Access.Can(User,Access.Deliver) && Model.Events.Any(f=>f.DeliveryId==delivery.DeliveryId)){
+    <details class="mb-2"><summary>Lịch sử và xác nhận giao nhận</summary>
+    @foreach(var entry in Model.Events.Where(f=>f.DeliveryId==delivery.DeliveryId)){
+        var label=entry.ActionName switch{"PARTIAL_DROP"=>"Nhận một phần","EDIT_TRIP"=>"Sửa đợt","RETRY"=>"Hẹn giao lại","BACK"=>"Nhận về",_=>QuanLyKho.TagHelpers.UiStatus.Text(entry.ActionName)};
+        <p>@WarehouseTime.Format(entry.CreatedAt) · @entry.Actor · <strong>@label</strong> · @entry.Details</p>
+    }
+    </details>
+}
+@if(delivery.DeliveryStatus=="DELIVERED"&&Access.Can(User,Access.ReturnWrite)){
+<a asp-controller="Returns" asp-action="Create" asp-route-kind="customer" asp-route-sourceId="@delivery.ExportId" asp-route-trip="@delivery.DeliveryId">Nhận khách trả theo chuyến này</a>}
+@if(back?.PostingId is long posted){<p>Đã đưa hàng về cách ly · Ghi sổ #@posted</p>}
+else if(delivery.DeliveryStatus=="FAILED"&&Access.Can(User,Access.PostReturn)&&Access.Can(User,Access.Deliver)&&ViewData["Isolation"] is WarehouseLocation[] quarantine){
+<details class="my-2"><summary>Xe đưa hàng chưa giao về kho</summary>
+<form asp-controller="Deliveries" asp-action="Back" asp-route-id="@delivery.DeliveryId" method="post" class="d-flex flex-wrap gap-2 align-items-end" data-confirm="Nhận lại toàn bộ hàng của chuyến này vào cách ly và dừng giao lại?">
+@if(back==null){
+<label>Ô cách ly<select class="form-select" name="bin" required><option value="">Chọn ô</option>@foreach(var b in quarantine){<option value="@b.LocationId">@b.LocationCode</option>}</select></label>
+<label>Biên bản nhận xe<input class="form-control" required name="reason" maxlength="180"></label>}
+<button class="btn btn-outline-primary">@(back==null?"Chốt nhận lại vào cách ly":"Thử ghi lại phiếu đã lập")</button></form></details>}
+@if(Access.Can(User,Access.Deliver)&&back==null&&(ready||accepting)){
+<form asp-controller="Deliveries" asp-action="Status" asp-route-id="@delivery.DeliveryId" method="post" class="d-flex gap-2 flex-wrap">
+<input type="hidden" name="revision" value="@Convert.ToHexString(delivery.Revision)">
+@if(ready && !pickup && (delivery.DeliveryMethod!="INTERNAL" || assigned!=null)){
+    <button name="status" value="SHIPPING" type="submit" class="btn btn-outline-primary">@(delivery.DeliveryStatus=="FAILED"?"Giao lại":"Xác nhận bàn giao") @delivery.DeliveryCode</button>
+}
+@if(accepting){<label>Người nhận hoặc số biên bản<input name="reason" required maxlength="400" class="form-control"></label><button name="status" value="DELIVERED" type="submit" class="btn btn-primary">Đã giao @delivery.DeliveryCode</button>}
+</form>
+@if(accepting){
+<details class="my-3"><summary>Khách chỉ nhận một phần</summary>
+<form asp-controller="Deliveries" asp-action="AcceptPart" asp-route-id="@delivery.DeliveryId" method="post" class="mt-2">
+<input type="hidden" name="revision" value="@Convert.ToHexString(delivery.Revision)">
+<p>Phần còn lại được tách sang đợt chờ giao lại trên cùng phiếu xuất. Chỉ nhập kho khi hàng thực sự về.</p>
+@for(int i=0;i<pieces.Length;i++){
+    var piece=pieces[i];
+    <input type="hidden" name="items[@i].DetailId" value="@piece.DetailId">
+    <label class="d-block mb-2">@piece.Product · Khách nhận trên @InputNumbers.Display(piece.Quantity) @piece.Unit
+    <input name="items[@i].Accepted" type="number" min="0" max="@InputNumbers.Input(piece.Quantity)" step="1" required class="form-control"></label>
+}
+<label class="d-block mb-2">Người nhận<input name="receiver" maxlength="100" required class="form-control"></label>
+<label class="d-block mb-2">Lý do còn hàng<input name="reason" maxlength="250" required class="form-control"></label>
+<label class="d-block mb-2">Ngày hẹn giao lại nếu có<input name="retryOn" type="date" min="@WarehouseTime.Today.ToString("yyyy-MM-dd")" class="form-control"></label>
+<button class="btn btn-primary">Ghi phần đã nhận và tách phần còn lại</button></form></details>
+@if(!pickup){
+<details class="mt-3"><summary>Ghi nhận giao thất bại</summary>
+<form asp-controller="Deliveries" asp-action="Status" asp-route-id="@delivery.DeliveryId" method="post" class="mt-3">
+    <input type="hidden" name="revision" value="@Convert.ToHexString(delivery.Revision)">
+    <label for="reason-@delivery.DeliveryId" class="form-label">Lý do giao thất bại</label>
+    <textarea id="reason-@delivery.DeliveryId" name="reason" required maxlength="400" class="form-control mb-2"></textarea>
+    <label class="form-label" for="retry-@delivery.DeliveryId">Ngày giao lại nếu đã hẹn</label>
+    <input id="retry-@delivery.DeliveryId" type="date" name="retryOn" min="@WarehouseTime.Today.ToString("yyyy-MM-dd")" class="form-control">
+    <p class="form-text">Chỉ nhập lại tồn bằng phiếu trả khi hàng thực về kho.</p>
+    <button name="status" value="FAILED" type="submit" class="btn btn-outline-danger">Giao thất bại @delivery.DeliveryCode</button>
+</form></details>}
+}
+}
+</div>
+}
+</section>
+</div>
+
+
+
+
+
+

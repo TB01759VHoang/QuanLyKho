@@ -1,0 +1,8 @@
+@model ListFilter
+<form method="get" class="row g-2 align-items-end mb-4">
+@if(Context.Request.Query.TryGetValue("kind",out var kind)){<input name="kind" value="@kind" type="hidden">}
+<div class="col-md-8"><label asp-for="Search" class="form-label"></label><input asp-for="Search" name="search" type="search" maxlength="150" class="form-control"></div>
+<div class="col-auto"><button class="btn btn-primary" type="submit">Tìm kiếm</button></div>
+</form>
+
+

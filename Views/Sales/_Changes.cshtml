@@ -1,0 +1,45 @@
+@model SalesDetails
+@using QuanLyKho.Controllers
+@if(ViewData["Actions"] is SalesActionPanel panel){
+var id=Model.Order.SalesOrderId;
+var writer=Access.Can(User,Access.SalesWrite);
+var pricing=Access.Can(User,Access.SalesPrices);
+var active=Model.Order.Status is "APPROVED" or "PREPARING";
+var history=panel.History.Where(x=>x.Kind!="PRICE"||pricing).ToList();
+@if(pricing&&panel.Discounts.Length>0&&Model.Order.Status=="NEW"){
+<section class="mt-3"><h2 class="h5">Chênh lệch so với giá niêm yết</h2>
+@foreach(var l in panel.Discounts){<p>@l.Product · @l.Standard.ToString("N0") → @l.Offered.ToString("N0") · Giảm @(((l.Standard-l.Offered)*l.Quantity).ToString("N0")) ₫</p>}
+<p>Tổng giảm @panel.Discounts.Sum(l=>(l.Standard-l.Offered)*l.Quantity).ToString("N0") ₫. Cần người duyệt giá độc lập.</p>
+@if(writer){<form asp-action="RequestChange" asp-route-id="@id" method="post" class="d-flex gap-2 flex-wrap align-items-end">
+<input type="hidden" name="snapshot" value="@panel.Signature"><label>Lý do giảm và chương trình<input name="reason" class="form-control" maxlength="300" required></label>
+<button class="btn btn-outline-primary" name="kind" value="PRICE">Trình mức giảm</button></form>}
+</section>}
+@if(history.Count>0||writer&&(active||panel.Trips.Length>0)){
+<details class="my-3" open="@(history.Any(x=>x.Accepted==null))"><summary>Điều chỉnh đơn và lịch sử xác nhận</summary>
+@foreach(var h in history){
+var address=h.Kind=="ADDRESS";var price=h.Kind=="PRICE";
+var item=Model.Lines.FirstOrDefault(l=>l.Id==h.LineId);
+<div class="my-3"><p class="mb-1">@h.UserName · @h.Reason</p>
+@if(address){<p>Đổi nơi giao chuyến #@h.DeliveryId · @h.OldAddress → @h.NewAddress</p>}
+else if(!price){<p>@item?.Product · Xin giảm @h.Quantity?.ToString("0.##") đơn vị gốc</p>}
+<p>@(h.Accepted==true?"Đã duyệt":h.Accepted==false?"Từ chối":price&&h.Snapshot!=panel.Signature?"Phiên bản cũ":"Chờ xác nhận")</p>
+@if(!price&&h.Accepted==null&&Access.Can(User,address?Access.Deliver:Access.ApproveSales)&&User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value!=h.RequestedBy.ToString()){
+<form asp-action="Decide" asp-route-id="@id" method="post" class="d-flex gap-2 flex-wrap">
+<input type="hidden" name="change" value="@h.DecisionId">
+<button class="btn btn-outline-primary" name="result" value="accept">@(address?"Đã xác minh, đổi địa chỉ":"Duyệt giảm số lượng")</button>
+<button class="btn btn-outline-danger" name="result" value="refuse">Từ chối</button></form>}</div>}
+@if(writer&&active&&Model.Lines.Any(l=>l.Remaining>0)){
+<form asp-action="RequestChange" asp-route-id="@id" method="post" class="row g-2 align-items-end my-2">
+<label class="col-md">Dòng bán<select class="form-select" name="line">@foreach(var l in Model.Lines.Where(l=>l.Remaining>0)){
+<option value="@l.Id">@l.Product · Còn @l.Remaining.ToString("0.##")</option>}</select></label>
+<label class="col-md-2">Giảm (đơn vị gốc)<input class="form-control" name="quantity" type="number" min="1" step="1" required></label>
+<label class="col-md">Căn cứ khách yêu cầu<input name="reason" maxlength="300" class="form-control" required></label>
+<div class="col-md-auto"><button name="kind" value="REDUCE" class="btn btn-outline-secondary">Xin giảm số lượng</button></div></form>}
+@foreach(var trip in panel.Trips.Where(t=>writer)){
+<form asp-action="RequestChange" asp-route-id="@id" method="post" class="row g-2 align-items-end my-2">
+<input type="hidden" name="delivery" value="@trip.DeliveryId">
+<label class="col-md">@trip.DeliveryCode · Địa chỉ mới<input name="address" maxlength="200" class="form-control" required></label>
+<label class="col-md">Người xác minh và lý do<input name="reason" maxlength="300" class="form-control" required></label>
+<div class="col-md-auto"><button name="kind" value="ADDRESS" class="btn btn-outline-secondary">Đề nghị đổi nơi giao</button></div></form>}
+</details>}
+}

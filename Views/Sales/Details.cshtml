@@ -1,0 +1,137 @@
+@using QuanLyKho.Data
+@model SalesDetails
+@{
+    ViewData["Title"] = Model.Order.OrderCode;
+    var order = Model.Order;
+    bool canEdit = Access.Can(User, Access.SalesWrite) && Access.Can(User, Access.SalesPrices);
+    bool canApprove = Access.Can(User, Access.ApproveSales);
+    bool pendingExport = Model.Lines.Any(line => line.Remaining > 0);
+    var recovered=ViewData["Recovered"] as QuanLyKho.Controllers.RecoveredQuantity[]??[];
+    var retries=ViewData["RetryInfo"] as QuanLyKho.Controllers.RetryInfo[]??[];
+    bool schedule=Access.Can(User,Access.SalesWrite)&&(Access.Can(User,Access.Deliver)||
+        order.CreatedByUserId.ToString()==User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
+    bool openOrder = order.Status is "APPROVED" or "PREPARING";
+}
+@foreach(var trip in retries){
+    <section class="panel mb-3">
+    <h2 class="h5">@trip.DeliveryCode · @(trip.Posted.HasValue?"Đã nhận về cách ly":trip.Returned.HasValue?"Đang nhận lại hàng":trip.DueAt.HasValue?"Chờ kho giao lại":"Gọi lại khách")</h2>
+    <p>@Model.Customer · @(trip.Reason??"Giao chưa thành công")</p>
+    @if(!trip.Returned.HasValue){
+        @if(trip.DueAt is DateTime due){<p>Hẹn giao lại <strong>@WarehouseTime.Day(due).ToString("dd/MM/yyyy")</strong> @trip.Note</p>}
+        @if(schedule){
+            <details open="@(!trip.DueAt.HasValue)"><summary>@(trip.DueAt.HasValue?"Đổi lịch giao":"Hẹn giao lại")</summary>
+            <form class="row g-2 align-items-end mt-1" asp-controller="Dispatch" asp-action="Retry" asp-route-id="@trip.DeliveryId" method="post">
+                <input type="hidden" name="last" value="@trip.Latest">
+                <label class="col-md-4">Ngày giao lại<input class="form-control" name="retryOn" type="date" min="@WarehouseTime.Today.ToString("yyyy-MM-dd")" required></label>
+                <label class="col-md">Nội dung thống nhất với khách<input class="form-control" name="note" maxlength="400" required></label>
+                <div class="col-md-auto"><button class="btn btn-primary">Báo lịch cho kho</button></div>
+            </form><p class="form-text">Kho giao tiếp trên chuyến cũ. Hẹn lại không tạo phiếu xuất mới.</p>
+            </details>
+        }
+    }
+    </section>
+}
+@if(openOrder||order.Status=="NEW"){@await Component.InvokeAsync("Dispatch",new{kind="sale",id=order.SalesOrderId,warehouse=order.WarehouseId})}
+<div class="page-heading">
+    <div><a asp-action="Index">Đơn bán</a><h1 class="mt-2">@order.OrderCode</h1>
+        <p class="page-description">@Model.Customer · @Model.Warehouse · @WarehouseTime.Format(order.OrderDate) (VN) · <status-badge value="@order.Status" /></p></div>
+    @if (openOrder && pendingExport && Access.Can(User, Access.Export))
+    {
+        <a asp-controller="Exports" asp-action="Create" asp-route-orderId="@order.SalesOrderId" class="btn btn-primary">Lập phiếu xuất</a>
+    }
+</div>
+@if (order.Status != "CANCELLED")
+{
+    @await Html.PartialAsync("_Workflow", (new[] { "Chờ duyệt", "Xuất hàng", "Xuất đủ" }, order.Status == "NEW" ? 0 : pendingExport ? 1 : 2))
+}
+<section class="panel mb-3">
+    <h2 class="h4">Hàng trên đơn</h2>
+    <p class="page-description">
+        Người lập <strong>@(Model.Creator ?? "Chưa có dữ liệu")</strong>
+        @if (order.Status != "NEW"){
+            <span> · Người duyệt <strong>@(Model.Approver ?? "Chưa có dữ liệu")</strong></span>
+        }
+        @if (order.ApprovedAt is DateTime at){
+            <span> · @(at.AddHours(7).ToString("dd/MM/yyyy HH:mm")) (giờ Việt Nam)</span>
+        }
+    </p>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Sản phẩm</th><th>Đặt bán</th>
+                @if(Access.Can(User,Access.SalesPrices)){<th>Đơn giá</th>}
+                <th>Đã xuất</th><th>Đã giữ cho đơn</th><th>Đã hủy</th><th>Còn xuất</th><th>Chờ giao</th><th>Đã giao</th>
+            </tr></thead>
+            <tbody>
+            @foreach (var line in Model.Lines){
+                <tr><th scope="row">@line.Product</th><td>@OrderUnits.DisplayQuantity(line.Quantity,line.UnitFactor).ToString("0.##")@if(line.UnitLabel is not null){<span> @line.UnitLabel</span>}</td>
+                    @if(Access.Can(User,Access.SalesPrices)){<td>@line.UnitPrice</td>}
+                    <td>@OrderUnits.DisplayQuantity(line.Exported,line.UnitFactor).ToString("0.##")</td><td>@OrderUnits.DisplayQuantity(line.Held,line.UnitFactor).ToString("0.##")</td><td>@(OrderUnits.DisplayQuantity(order.Status == "CANCELLED" && Model.ReleaseReason is null ? line.Quantity : line.Cancelled,line.UnitFactor).ToString("0.##"))</td>
+                    <td>@OrderUnits.DisplayQuantity(order.Status == "CANCELLED" ? 0 : line.Remaining,line.UnitFactor).ToString("0.##")</td><td>@OrderUnits.DisplayQuantity(Math.Max(0,line.Exported-line.Delivered-(recovered.FirstOrDefault(r=>r.LineId==line.Id)?.Quantity??0)),line.UnitFactor).ToString("0.##")</td><td>@OrderUnits.DisplayQuantity(line.Delivered,line.UnitFactor).ToString("0.##")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    @if(openOrder&&pendingExport){
+        <h3 class="h5 mt-3">Khả năng cam kết với khách</h3>
+        <p>@(Model.ReservationMode==1?"Đã bật giữ hàng khi duyệt.":"Đơn được duyệt chưa bảo đảm có hàng. Kiểm tra số đã giữ trước khi hẹn khách.")</p>
+        <ul>@foreach(var line in Model.Lines.Where(l=>l.Remaining>0)){
+            var lack=Math.Max(0,line.Remaining-line.Held);
+            <li>@line.Product · Đã giao @OrderUnits.DisplayQuantity(line.Delivered,line.UnitFactor).ToString("0.##") · Còn xuất @OrderUnits.DisplayQuantity(line.Remaining,line.UnitFactor).ToString("0.##")
+            · Đã giữ @OrderUnits.DisplayQuantity(line.Held,line.UnitFactor).ToString("0.##") · <strong>Chưa có cam kết @OrderUnits.DisplayQuantity(lack,line.UnitFactor).ToString("0.##") @line.UnitLabel</strong></li>
+        }</ul>
+    }
+    <partial name="_Changes" model="Model" />
+    @if (Model.ReleaseReason is string reason){<p>Lý do hủy phần chưa xuất <strong>@reason</strong></p>}
+    @if (order.Status == "NEW"){
+        <div class="d-flex gap-3 align-items-center flex-wrap">
+        @if (canApprove){
+            <form asp-action="Approve" asp-route-id="@order.SalesOrderId" method="post">
+                <input name="version" type="hidden" value="@Model.Version">
+                <button class="btn btn-primary" type="submit">Duyệt đơn bán</button>
+            </form>
+        }
+        @if (canEdit){
+            <a asp-action="Edit" asp-route-id="@order.SalesOrderId" class="btn btn-outline-primary"><ui-icon name="edit" />Sửa đơn nháp</a>
+            <form asp-action="Cancel" asp-route-id="@order.SalesOrderId" method="post" data-confirm="Hủy đơn nháp này?">
+                <button class="btn btn-outline-danger" type="submit">Hủy đơn nháp</button>
+            </form>
+        }
+        </div>
+        @if (canApprove && Model.ReservationMode != 1){
+            <p class="page-description mt-3 mb-0">@(Model.ReservationMode == 2 ? "Kho đang tạm dừng duyệt đơn bán mới." : "Duyệt đơn ở chế độ hiện tại chưa giữ hàng.")</p>
+        }
+    }
+    @if (openOrder && pendingExport && canApprove){
+        <details class="advanced-filters">
+            <summary>Hủy phần chưa xuất</summary>
+            <form asp-action="Release" asp-route-id="@order.SalesOrderId" method="post" class="mt-3">
+                <label for="release-reason" class="form-label">Lý do hủy phần chưa xuất</label>
+                <input id="release-reason" name="reason" class="form-control mb-3" maxlength="250" required>
+                <button class="btn btn-outline-danger" type="submit">Xác nhận hủy phần chưa xuất</button>
+            </form>
+        </details>
+    }
+</section>
+<section class="panel mb-3">
+    <h2 class="h4">Phiếu xuất liên quan</h2>
+    @if(Model.Receipts.Count == 0){<p class="mb-0">Chưa có phiếu xuất.</p>}
+    @foreach(var receipt in Model.Receipts){
+        <div class="related-document"><span class="code">@receipt.Code</span><status-badge value="@receipt.Status" />
+            @if (Access.Can(User, Access.Export) || Access.Can(User, Access.PostExport) || Access.Can(User, Access.Deliver)){
+                <a asp-controller="Exports" asp-action="Details" asp-route-id="@receipt.Id" class="compact-action eye detail-link" aria-label="Xem chi tiết @receipt.Code" title="Xem chi tiết @receipt.Code"><ui-icon name="eye" /><span class="visually-hidden">Xem chi tiết</span></a>
+            }
+        </div>
+    }
+</section>
+<section class="panel">
+    <h2 class="h4">Các đợt giao</h2>
+    @if(Model.Deliveries.Count == 0){<p class="mb-0">Chưa có đợt giao.</p>}
+    @foreach(var delivery in Model.Deliveries){
+        <div class="related-document"><span class="code">@delivery.Code</span><span>@delivery.ExportCode</span>
+            @if(retries.FirstOrDefault(r=>r.DeliveryCode==delivery.Code) is { Returned: not null } returned){
+                <strong>@(returned.Posted.HasValue?"Đã hoàn kho":"Đang nhận lại")</strong>
+            }else{<status-badge value="@delivery.Status" />}</div>
+    }
+</section>
+

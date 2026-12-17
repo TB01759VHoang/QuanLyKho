@@ -1,0 +1,31 @@
+@model ProductRow
+@{ViewData["Title"]=Model.Name;}
+<a asp-action="Index" asp-route-search="@Model.Code">Danh sách sản phẩm</a>
+<div class="page-heading">
+<div><h1>@Model.Name</h1><p class="page-description">@Model.Code · @(Model.IsActive?"Đang hoạt động":"Ngừng hoạt động")</p></div>
+@if(Access.Can(User,Access.ManageCatalog)){
+<a class="btn btn-outline-primary" asp-action="Edit" asp-route-id="@Model.ProductId"><ui-icon name="edit" />Sửa sản phẩm</a>}
+</div>
+<section class="panel">
+<h2 class="h5">Thông tin sản phẩm</h2>
+<dl class="row mb-0">
+    <dt class="col-sm-4">Danh mục</dt><dd class="col-sm-8">@Model.Category</dd>
+    <dt class="col-sm-4">Đơn vị cơ sở</dt><dd class="col-sm-8">@Model.Unit @(Model.Unit.ToLowerInvariant() switch {"ram"=>"(giấy)","g"=>"(gram)","kg"=>"(kilôgam)",_=>""})</dd>
+    <dt class="col-sm-4">Nguồn hàng</dt><dd class="col-sm-8">@(Model.Origin switch {"DOMESTIC"=>"Nội địa","IMPORTED"=>"Nhập khẩu",_=>"Chưa phân loại"}) @Model.Country</dd>
+    @if(Model.ListPrice is decimal price){<dt class="col-sm-4">Giá niêm yết</dt><dd class="col-sm-8">@SalesMoney.Format(price)</dd>}
+    @if(ViewData["Description"] is string note && !string.IsNullOrWhiteSpace(note)){<dt class="col-sm-4">Mô tả</dt><dd class="col-sm-8 text-break">@note</dd>}
+</dl>
+</section>
+@if(ViewData["Bands"] is StockBand[] bands && bands.Length>0 && ViewData["Warehouses"] is Dictionary<int,string> names){
+<section class="panel mt-3">
+<div class="panel-title"><h2>Ngưỡng tồn theo kho · @Model.Unit</h2>
+<a asp-controller="Supply" asp-action="Index" asp-route-search="@Model.Code">Kế hoạch bổ sung</a></div>
+<div class="table-responsive"><table class="table">
+<thead><tr><th>Kho</th><th>Đủ điều kiện xuất</th><th>An toàn</th><th>Tối thiểu</th><th>Mục tiêu</th><th>Tối đa</th></tr></thead>
+<tbody>
+@foreach(var b in bands){
+<tr><th><a asp-controller="Inventory" asp-action="Index" asp-route-warehouseId="@b.WarehouseId" asp-route-productId="@Model.ProductId" asp-route-search="@Model.Code">@names.GetValueOrDefault(b.WarehouseId)</a></th>
+<td>@InputNumbers.Display(b.Eligible)</td><td>@InputNumbers.Display(b.Safety)</td>
+<td>@InputNumbers.Display(b.Minimum)</td><td>@InputNumbers.Display(b.Target)</td>
+<td>@(b.Maximum is decimal upper?InputNumbers.Display(upper):"Chưa đặt")</td></tr>}
+</tbody></table></div></section>}

@@ -1,0 +1,22 @@
+@model DashboardModel
+@{
+    var items=Model.RequestsByStatus.OrderByDescending(r=>r.Value).ThenBy(r=>r.Key).ToList();
+    int peak=items.FirstOrDefault().Value;
+}
+<section class="panel dash-chart" aria-labelledby="request-title">
+    <header><h2 id="request-title">@Model.RequestTitle</h2>
+    <a asp-controller="DepartmentRequests" asp-action="Index" asp-route-warehouseId="@Model.WarehouseId">Tất cả (@items.Sum(r=>r.Value)) <ui-icon name="arrow" /></a></header>
+    <div class="bar-set">
+    @if(items.Count==0){<p class="chart-empty">Bạn chưa có yêu cầu nào trong phạm vi này.</p>}
+    @foreach(var (state,count) in items){
+        <a class="bar-row state-bar" asp-controller="DepartmentRequests" asp-action="Index" asp-route-warehouseId="@Model.WarehouseId" asp-route-status="@state">
+            <span>@DepartmentRequestLabels.Status(state)</span>
+            <svg viewBox="0 0 @peak 10" preserveAspectRatio="none" aria-hidden="true"><rect width="@count" height="10" class="state-@state"/></svg>
+            <strong>@count</strong>
+        </a>
+    }
+    </div>
+    <footer>Trạng thái hiện tại của các phiếu bạn được xem.
+        <a asp-controller="DepartmentRequests" asp-action="Index" asp-route-work="true" asp-route-warehouseId="@Model.WarehouseId">@Model.RequestCount việc cần xử lý</a>
+    </footer>
+</section>

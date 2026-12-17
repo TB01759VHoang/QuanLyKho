@@ -1,0 +1,24 @@
+@model LookupList
+@{ ViewData["Title"] = Model.Kind=="categories" ? "Danh mục sản phẩm" : "Đơn vị tính"; }
+<h1>@ViewData["Title"]</h1>
+@if(Model.Kind=="units"){
+<p class="page-description"><strong>g</strong> là gram (gam) đo khối lượng. 1 kg = 1.000 g. <strong>Ram</strong> là đơn vị đóng gói giấy. Với hàng cân theo gram, chọn g làm đơn vị cơ sở.</p>}
+<partial name="_TextSearch" model="Model.Filter" />
+<section class="panel">
+@foreach(var row in Model.Items){
+<div class="row g-2 mb-3 align-items-end">
+<form asp-action="Save" method="post" class="col d-flex gap-2 align-items-end">
+<input type="hidden" name="kind" value="@Model.Kind"><input type="hidden" name="id" value="@row.Id">
+<div class="flex-grow-1"><label for="lookup-@row.Id" class="form-label">@(Model.Kind=="units"?"Đơn vị":"Danh mục") <span class="visually-hidden">@row.Name</span></label><input id="lookup-@row.Id" name="name" value="@row.Name" class="form-control" required maxlength="@(Model.Kind=="categories"?100:40)"></div>
+<button class="compact-action save btn btn-outline-primary" type="submit" aria-label="Lưu @row.Name" title="Lưu @row.Name"><ui-icon name="save" /><span class="visually-hidden">Lưu</span></button></form>
+<form asp-action="Delete" method="post" class="col-auto" data-confirm="Xóa danh mục chưa được sử dụng?"><input type="hidden" name="kind" value="@Model.Kind"><input type="hidden" name="id" value="@row.Id"><button class="compact-action trash btn btn-outline-danger" type="submit" aria-label="Xóa @row.Name" title="Xóa @row.Name"><ui-icon name="trash" /><span class="visually-hidden">Xóa @row.Name</span></button></form>
+</div>
+}
+<form asp-action="Save" method="post" class="row g-2 align-items-end mt-4"><input type="hidden" name="kind" value="@Model.Kind">
+<div class="col-sm-8"><label for="new-name" class="form-label">Tên mới</label><input id="new-name" name="name" required class="form-control" maxlength="@(Model.Kind=="categories"?100:40)"></div>
+<div class="col-sm-4"><button class="btn btn-primary" type="submit">Thêm</button></div></form>
+</section>
+
+<partial name="_ListPagination" model="Model.Filter" />
+
+

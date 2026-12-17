@@ -1,0 +1,34 @@
+@model StockList
+@{ViewData["Title"]="Tồn theo vị trí";}
+<div class="page-heading"><div><h1>Tồn theo vị trí</h1><p class="page-description">Biết chính xác hàng đang ở đâu và số dư sau mỗi lần ghi sổ.</p></div><a class="btn btn-outline-secondary" asp-action="History" asp-route-warehouseId="@Model.WarehouseId" asp-route-search="@Model.Search"><ui-icon name="clock" />Xem lịch sử biến động</a></div>
+<section class="panel mt-3">
+<form method="get" class="row g-2 align-items-end mb-4">
+<div class="col-md-4"><label asp-for="WarehouseId" class="form-label">Kho</label><select asp-for="WarehouseId" name="warehouseId" asp-items="Model.Warehouses" class="form-select"><option value="">Tất cả kho được cấp</option></select></div>
+<div class="col-md-5"><label for="search" class="form-label">Mã hoặc tên sản phẩm</label><input id="search" name="search" value="@Model.Search" type="search" maxlength="150" class="form-control"></div>
+<div class="col-auto"><button class="btn btn-primary" type="submit">Lọc tồn</button></div>
+</form>
+@if (Model.Focus is { } focus)
+{
+    <section aria-label="Tồn của mặt hàng đã chọn" class="mb-3">
+        <h2 class="h5">@focus.Warehouse · @focus.Product</h2>
+        <p>Đủ điều kiện xuất <strong>@focus.Eligible.ToString("0.##")</strong> · Đã giữ <strong>@focus.Held.ToString("0.##")</strong> · Có thể cấp <strong>@focus.Available.ToString("0.##") @focus.Unit</strong></p>
+        @if(ViewData["Limits"] is StockBand band){
+            <p>An toàn <strong>@InputNumbers.Display(band.Safety)</strong> · Tối thiểu <strong>@InputNumbers.Display(band.Minimum)</strong> · Mục tiêu <strong>@InputNumbers.Display(band.Target)</strong> · Tối đa <strong>@(band.Maximum is decimal max?InputNumbers.Display(max):"chưa đặt")</strong> @focus.Unit</p>
+            <a asp-controller="Supply" asp-action="Index" asp-route-warehouseId="@Model.WarehouseId" asp-route-search="@focus.Product.Split(' ')[0]">Xem kế hoạch và ngưỡng tồn</a>
+        }
+        @if (Model.Items.Count == 0){<p role="status">Kho này chưa có dòng tồn cho sản phẩm đã chọn.</p>}
+    </section>
+}
+<div class="table-responsive"><table class="table"><thead><tr><th>Kho</th><th>Ô</th><th>SKU</th><th>Sản phẩm</th><th>Đơn vị</th><th>Tồn</th><th>Loại ô</th></tr></thead><tbody>
+@foreach(var row in Model.Items){<tr><td>@row.Warehouse</td><td>@row.Location</td><th class="code"><a class="document-open" asp-action="Index" asp-route-warehouseId="@row.WarehouseId" asp-route-productId="@row.ProductId" asp-route-search="@row.Code" title="Xem chi tiết @row.Code" aria-label="Xem chi tiết @row.Code"><ui-icon name="eye" />@row.Code</a></th><td>@row.Product</td><td>@row.Unit</td><td class="quantity">@row.Quantity</td><td>@(row.Quarantine?"Cách ly":"Thông thường")</td></tr>}
+</tbody></table></div>
+@if(Model.Items.Count==0 && Model.Focus is null){<div class="empty-state"><div class="empty-icon"><ui-icon name="box" /></div><h2>Chưa có số dư phù hợp với bộ lọc.</h2><p>Thử chọn kho khác hoặc kiểm tra các phiếu nhập đã được ghi sổ.</p></div>}
+<nav class="d-flex gap-3 flex-wrap" aria-label="Phân trang tồn kho">
+@if(Model.Page>1){<a asp-route-warehouseId="@Model.WarehouseId" asp-route-search="@Model.Search" asp-route-productId="@Model.ProductId" asp-route-page="@(Model.Page-1)">Trang trước</a>}
+<span>Trang @Model.Page / @Model.PageCount</span>
+@if(Model.Page<Model.PageCount){<a asp-route-warehouseId="@Model.WarehouseId" asp-route-search="@Model.Search" asp-route-productId="@Model.ProductId" asp-route-page="@(Model.Page+1)">Trang sau</a>}
+</nav>
+</section>
+
+
+

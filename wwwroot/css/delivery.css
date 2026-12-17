@@ -1,0 +1,47 @@
+.trip-form {display:grid;gap:22px;overflow-wrap:anywhere}
+.trip-form > *,.trip-fields > * {min-width:0}
+.trip-form h2 {font-size:17px;font-weight:650;margin:0}
+.trip-source,.trip-fields {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 18px;margin:0}
+.trip-source {padding-bottom:18px;border-bottom:1px solid var(--line)}
+.trip-source dt {font-size:13px;font-weight:500;color:var(--ink-secondary)}
+.trip-source dd {margin:5px 0 0;font-weight:600}
+.trip-fields {margin-top:14px}
+.trip-wide {grid-column:span 2}
+.trip-row,.trip-actions,.trip-all {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.trip-row {justify-content:space-between}
+.trip-all {font-size:14px;min-height:42px;cursor:pointer}
+.trip-all input {margin:0}
+.trip-lines {margin:6px 0 0;font-variant-numeric:tabular-nums}
+.trip-lines :is(td,th):nth-child(n+3),.trip-lines input {text-align:right}
+.trip-lines tbody th {font-weight:500;white-space:normal}
+.trip-lines small {display:block;color:var(--ink-secondary);font-weight:400;white-space:normal}
+.trip-lines tr > :last-child {width:155px}
+.trip-lines .form-control[aria-invalid="true"] {border-color:var(--bs-danger)}
+.trip-form footer {border-top:1px solid var(--line);padding-top:16px}
+.trip-form .validation-summary-errors {margin-bottom:0}
+@media(max-width:1280px){
+ .trip-source,.trip-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:991.98px){
+ .trip-lines,.trip-lines tbody {display:block}
+ .trip-lines thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .trip-form .trip-lines[data-mobile-kind="form"] tbody tr,.trip-lines tbody tr {display:grid;gap:9px 0;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);padding-block:10px}
+ .trip-lines tbody tr > :is(td,th) {padding:6px 0;border:0;text-align:left!important;white-space:normal}
+ .trip-form .trip-lines[data-mobile-kind="form"] tbody td:not(:last-child) {grid-column:auto}
+ .trip-form .trip-lines[data-mobile-kind="form"] tbody td::before {font-size:12px;margin-bottom:4px}
+ .trip-form .trip-lines tbody th::before {display:none}
+ .trip-lines td::before {content:attr(data-label);display:block;font-size:12px;color:var(--ink-secondary)}
+ .trip-lines tr > :is(:first-child,:last-child) {grid-column:1/-1;width:auto}
+ .trip-lines td:last-child {display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ .trip-lines td:last-child small {grid-column:1/-1}
+ .trip-actions {width:100%}
+ .trip-actions button {flex:auto;min-height:44px}
+}
+@media(max-width:600px){
+ .trip-fields {grid-template-columns:minmax(0,1fr)}
+ .trip-wide {grid-column:auto}
+ .trip-form {gap:18px}
+ .trip-source {gap:12px}
+ .trip-source dd {font-size:14px}
+ .trip-fields input {min-width:0;max-width:100%}
+}

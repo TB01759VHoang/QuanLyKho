@@ -1,0 +1,37 @@
+@using QuanLyKho.Data
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
+@{ViewData["Title"]="Hướng dẫn thao tác";}
+<div class="page-heading"><div><div class="eyebrow">HƯỚNG DẪN NHANH</div><h1>Làm việc cùng kho của bạn</h1><p class="page-description">Biết mình đang ở bước nào và cần làm gì tiếp theo.</p></div></div>
+<section class="panel mb-3"><h2 class="h5">Công việc của bạn</h2>
+@if(!User.HasClaim(Access.PermissionClaim,Access.Drive)){<p><a asp-controller="Work" asp-action="Index">Công việc của tôi</a> hiển thị các việc được chuyển đến bạn. Mở lại trang để xem phản hồi mới và các việc đã quá hạn.</p>}
+@if(Access.Can(User,Access.SupplySuggest)){<p><a asp-controller="Work" asp-action="New" asp-route-kind="SUPPLY">Đề xuất bổ sung</a> khi thiếu hàng. Mua hàng kiểm tra lượng đang về và phản hồi ngay trên đề xuất.</p>}
+@if(Access.Can(User,Access.DepartmentApprove)){<p><a asp-controller="Work" asp-action="Delegations">Ủy quyền duyệt</a> trong thời gian vắng mặt. Chỉ giao quyền xem xét các phiếu đang chờ duyệt cấp phòng.</p>}
+@if(Access.Can(User,Access.RefundConfirm)){<p><a asp-controller="Work" asp-action="Finance">Thu chi hoàn tiền</a> → chọn khoản cần đối chiếu → mở phiếu gốc → kiểm tra giao dịch thực tế rồi ghi mã. Người lập khoản hoàn cần người khác xác nhận.</p>}
+@if(Access.Can(User,Access.DepartmentCreate)&&Config.GetValue<bool>("DepartmentRequests:Enabled")){
+<p><a asp-controller="DepartmentRequests" asp-action="Create">Lập yêu cầu</a> → chọn sản phẩm, số lượng, kho và mục đích → gửi trưởng phòng. Khi bị trả sửa, mở đúng phiếu, sửa và gửi lại. Chỉ xác nhận số thực nhận từng đợt.</p>}
+@if(Access.Can(User,Access.DepartmentApprove)&&Config.GetValue<bool>("DepartmentRequests:Enabled")){
+<p><a asp-controller="DepartmentRequests" asp-action="Index" asp-route-work="true" asp-route-status="SUBMITTED">Phiếu chờ tôi duyệt</a> → xem mục đích và lượng xin. Nếu chưa hợp lý, đề nghị sửa kèm lý do. Sau khi duyệt, quản lý kho nhận phiếu.</p>}
+@if(Access.Can(User,Access.DepartmentIssue)&&Config.GetValue<bool>("DepartmentRequests:Enabled")){
+<p><a asp-controller="DepartmentBatches" asp-action="Index">Soạn theo đợt</a> → xem số cấp được → nhận soạn để giữ hàng → đối chiếu số thực lấy → xác nhận xuất. Phần thiếu còn trên phiếu cũ.</p>}
+@if(Access.Can(User,Access.Audit)||Access.Can(User,Access.ApproveCount)){
+<p><a asp-controller="Books" asp-action="Index">Sổ đối soát</a> → chọn kho và ca → mở mã ghi sổ để kiểm tra sản phẩm và người ghi. Kỳ đã khóa cần chứng từ điều chỉnh riêng.</p>}
+@if(User.HasClaim(Access.PermissionClaim,Access.Drive)){
+<p><a asp-controller="Drivers" asp-action="Index">Chuyến của tôi</a> → kiểm tra số kiện, gọi người nhận và ghi kết quả thực tế. Nếu không giao được, ghi lý do để bộ phận bán hàng liên hệ lại.</p>}
+@if(Access.Can(User,Access.ReturnWrite)){
+<p><a asp-controller="Returns" asp-action="Index" asp-route-kind="customer">Nhận hàng khách trả</a> làm tăng hàng tại ô nhận. <a asp-controller="Returns" asp-action="Index" asp-route-kind="supplier">Xuất trả nhà cung cấp</a> làm giảm hàng tại ô xuất. Chốt kho xong, chọn hoàn tiền hoặc đổi hàng. Chỉ xác nhận tiền sau giao dịch thực tế.</p>}
+@if(Access.Can(User,Access.SalesRead)){<p><a asp-controller="Dispatch" asp-action="Index">Hẹn xử lý và giao lại</a> → xem việc quá hẹn, mở đơn để phản hồi. Khi giao thất bại, liên hệ khách trước khi hẹn lại.</p>}
+@if(Access.Can(User,Access.PurchaseRead)){<p><a asp-controller="Imports" asp-action="Index">Hàng đang kiểm</a> chưa được cấp. Kiểm tra lô vừa về trước khi mua thêm.</p>}
+</section>
+<div class="row g-4">
+@if(Access.Can(User,Access.PurchaseRead)){
+<div class="col-xl-6"><section class="panel h-100"><div class="form-section-head"><span class="form-section-number"><ui-icon name="in" /></span><div><h2>Mua và nhập hàng</h2><p>Từ đơn mua đến số dư trong kho.</p></div></div>
+<ol class="help-steps"><li><strong>Lập đơn mua.</strong> Chọn nhà cung cấp, kho nhận và hàng cần mua.</li><li><strong>Chuyển quản lý duyệt.</strong> Đơn được duyệt mới có thể lập phiếu nhập.</li><li><strong>Tiếp nhận và kiểm hàng.</strong> Ghi số đạt/lỗi cho từng dòng; hàng nhập cần kết quả kiểm đạt.</li><li><strong>Ghi sổ.</strong> Người có quyền chốt phiếu; tồn tăng ở đúng vị trí nhận.</li></ol><a class="btn btn-outline-primary" asp-controller="Purchases" asp-action="Index">Đến đơn mua<ui-icon name="arrow" /></a></section></div>}
+@if(Access.Can(User,Access.SalesRead)){
+<div class="col-xl-6"><section class="panel h-100"><div class="form-section-head"><span class="form-section-number"><ui-icon name="out" /></span><div><h2>Bán, xuất và giao hàng</h2><p>Mỗi đợt giao bám theo phiếu xuất.</p></div></div>
+<ol class="help-steps"><li><strong>Lập và duyệt đơn bán.</strong> Chọn khách hàng, kho xuất, số lượng và đơn giá.</li><li><strong>Lập phiếu xuất.</strong> Chọn ô có tồn và số cần xuất; có thể xuất nhiều đợt.</li><li><strong>Ghi sổ xuất.</strong> Sau khi chốt, tồn mới giảm và được lập đợt giao.</li><li><strong>Theo dõi giao.</strong> Ghi nhận gửi giao, giao thành công hoặc thất bại.</li></ol><a class="btn btn-outline-primary" asp-controller="Sales" asp-action="Index">Đến đơn bán<ui-icon name="arrow" /></a></section></div>}
+@if(Access.Can(User,Access.WarehouseRead)&&(Access.Can(User,Access.Count)||Access.Can(User,Access.Transfer))){
+<div class="col-xl-6"><section class="panel h-100"><div class="form-section-head"><span class="form-section-number"><ui-icon name="clipboard" /></span><div><h2>Kiểm kê và đối chiếu</h2><p>Đếm theo vị trí, xử lý đúng chênh lệch.</p></div></div><p class="page-description mb-3">Lập phiên để chụp tồn tại thời điểm đếm. Nhập số thực tế cho đầy đủ các dòng, sau đó chuyển người có quyền duyệt và ghi sổ chênh lệch. Nếu tồn đã thay đổi, hãy lập phiên kiểm kê mới.</p><a asp-controller="Counts" asp-action="Index" class="btn btn-outline-primary">Đến kiểm kê<ui-icon name="arrow" /></a></section></div>
+<div class="col-xl-6"><section class="panel h-100"><div class="form-section-head"><span class="form-section-number"><ui-icon name="return" /></span><div><h2>Chuyển kho và trả hàng</h2><p>Luôn bắt đầu từ đúng nguồn.</p></div></div><p class="page-description mb-3">Chuyển kho cần quyền ở cả kho nguồn và đích. Phiếu khách trả bám dòng xuất, phiếu trả nhà cung cấp bám dòng nhập. Khi nhận hàng hỏng, chọn ô cách ly. Lịch sử giúp truy ngược về chứng từ đã ghi sổ.</p><a asp-controller="Inventory" asp-action="History" class="btn btn-outline-primary">Xem lịch sử<ui-icon name="arrow" /></a></section></div>}
+</div>
+<section class="panel mt-4"><div class="panel-title"><h2>Một vài điều hữu ích</h2></div><div class="help-tips"><p><kbd>Ctrl K</kbd> Tìm nhanh màn hình hoặc mã sản phẩm.</p><p><strong>Không thấy nút duyệt/chốt?</strong> Chuyển chứng từ cho người quản lý được cấp quyền.</p><p><strong>Phiếu đang nháp?</strong> Bạn có thể sửa hoặc hủy trước khi ghi sổ, tùy trạng thái và quyền.</p><p><strong>Không thấy dữ liệu kho?</strong> Kiểm tra bộ lọc và phạm vi kho được quản trị viên phân công.</p></div></section>
+

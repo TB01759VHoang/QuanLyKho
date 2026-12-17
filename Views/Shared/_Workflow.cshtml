@@ -1,0 +1,9 @@
+@model (string[] Steps, int Current)
+<ol class="workflow" aria-label="Tiến trình chứng từ">
+@for(int index=0;index<Model.Steps.Length;index++){
+<li class="@(index<Model.Current?"done":index==Model.Current?"current":"")" aria-current="@(index==Model.Current?"step":null)">
+<span class="step-number">@if(index<Model.Current){<ui-icon name="check" />}else{@(index+1)}</span><span>@Model.Steps[index]</span></li>
+}
+</ol>
+
+

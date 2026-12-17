@@ -1,0 +1,14 @@
+@model LocationForm
+@{ ViewData["Title"] = Model.Id==0 ? "Thêm ô lưu trữ" : "Sửa ô lưu trữ"; }
+<a asp-action="Details" asp-route-id="@Model.WarehouseId">Về kho</a><h1 class="mt-3">@ViewData["Title"]</h1>
+<form asp-action="Location" asp-route-id="@Model.Id" asp-route-warehouseId="@Model.WarehouseId" method="post" class="panel">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="row g-3">
+<div class="col-md-6"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" readonly placeholder="Tự tạo khi lưu" data-auto-code><span asp-validation-for="Code" class="text-danger"></span></div>
+<div class="col-md-6"><label asp-for="ShelfId" class="form-label"></label><select asp-for="ShelfId" asp-items="Model.Shelves" class="form-select" required><option value="">Chọn kệ</option></select><span asp-validation-for="ShelfId" class="text-danger"></span></div>
+<div class="col-12 form-check ms-2"><input asp-for="IsQuarantine" class="form-check-input"><label asp-for="IsQuarantine" class="form-check-label"></label></div>
+<div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input"><label asp-for="IsActive" class="form-check-label"></label></div>
+</div><button class="btn btn-primary mt-4" type="submit"><ui-icon name="save" />Lưu vị trí</button>
+</form>
+
+
